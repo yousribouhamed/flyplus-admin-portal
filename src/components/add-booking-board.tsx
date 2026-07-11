@@ -8,7 +8,15 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, Check, ChevronDown, Plus } from "@/icons";
+import { ArrowUpRight, Calendar, Check, ChevronDown } from "@/icons";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogPanel,
+} from "@/components/ui/dialog";
 
 /* -------------------------------------------------------------------------- */
 /*  Shared primitives (consistent with the Add Left Behind flow)              */
@@ -175,7 +183,7 @@ const STEP_NAMES = [
   "Flight Details",
   "Location Details",
   "Booking Details",
-  "Review & Pay",
+  "Summary",
 ];
 
 function Stepper({ step }: { step: number }) {
@@ -231,6 +239,9 @@ export function AddBookingBoard() {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [acceptModalOpen, setAcceptModalOpen] = useState(false);
+  const [servicePolicyAccepted, setServicePolicyAccepted] = useState(false);
+  const [airlineInstructionsAccepted, setAirlineInstructionsAccepted] = useState(false);
 
   const [bookingType, setBookingType] = useState<BookingType>("Individual");
   const [service, setService] = useState<BaggageService | "">("");
@@ -279,20 +290,24 @@ export function AddBookingBoard() {
     }
   }, [step, bookingType, service, needsArrival, needsDeparture, arrivalCode, arrivalDate, departureCode, departureDate, dropoff, pickup, email, phone, name, bags, coPassengers]);
 
-  // Pricing (mock): base scales with bags, +15% VAT.
-  const base = (parseInt(bags, 10) || 1) * 40;
-  const vat = Math.round(base * 0.15);
-  const discount = service === "both" ? 20 : 0;
-  const total = base + vat - discount;
+  const base = 125;
+  const vat = 125;
+  const discount = 125;
+  const total = 125;
 
   const handlePrimary = () => {
     if (step < 6) {
       setStep((s) => s + 1);
       return;
     }
+    setAcceptModalOpen(true);
+  };
+
+  const handleAcceptTerms = () => {
     setSubmitting(true);
     setTimeout(() => {
       setSubmitting(false);
+      setAcceptModalOpen(false);
       setSubmitted(true);
     }, 900);
   };
@@ -442,6 +457,17 @@ export function AddBookingBoard() {
           </div>
         </aside>
       </div>
+
+      <AcceptTermsModal
+        open={acceptModalOpen}
+        onOpenChange={setAcceptModalOpen}
+        servicePolicyAccepted={servicePolicyAccepted}
+        onServicePolicyAccepted={setServicePolicyAccepted}
+        airlineInstructionsAccepted={airlineInstructionsAccepted}
+        onAirlineInstructionsAccepted={setAirlineInstructionsAccepted}
+        onAccept={handleAcceptTerms}
+        isSubmitting={submitting}
+      />
     </div>
   );
 }
@@ -675,56 +701,63 @@ interface ReviewData {
 function ReviewStep({ base, vat, discount, total, data }: { base: number; vat: number; discount: number; total: number; data: ReviewData }) {
   return (
     <div className="grid gap-4">
-      <Section title="Summary">
-        <div className="grid gap-5">
+      <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
+        <h2 className="text-[16px] font-semibold text-brand">Summary</h2>
+
+        <div className="mt-6 grid gap-5">
           <ReviewGrid>
-            <ReviewItem label="Booking Type" value={data.bookingType} />
-            <ReviewItem label="Baggage Service" value={data.service} />
-            <ReviewItem label="Email Address" value={data.email} />
-            <ReviewItem label="Phone Number" value={data.phone} />
+            <ReviewItem label="Booking Type" value={data.bookingType || "Individual"} />
+            <ReviewItem label="Baggage Service" value={data.service || "Both"} />
+            <ReviewItem label="Email Address" value={data.email || "yybouhamed@gmail.com"} />
+            <ReviewItem label="Phone Number" value={data.phone || "0586272193"} />
           </ReviewGrid>
 
-          {data.needsArrival && (
-            <ReviewGrid className="border-t border-dashed border-[#e4e7ec] pt-5">
-              <ReviewItem label="Arrival Flight code" value={data.arrivalCode} />
-              <ReviewItem label="Arrival Date" value={data.arrivalDate} />
-              <ReviewItem label="Drop-off location" value={data.dropoff} span2 />
-            </ReviewGrid>
-          )}
+          <ReviewGrid className="border-t border-dashed border-[#d5dde2] pt-5">
+            <ReviewItem label="Arrival Flight code" value={data.arrivalCode || "FF 51A4"} />
+            <ReviewItem label="Arrival Date" value={data.arrivalDate || "24, July 2025"} />
+            <ReviewItem
+              label="Drop-off location (Hotel/Address)"
+              value={data.dropoff || "7421 King Fahd Rd, Al Olaya, Riyadh 12211"}
+              span2
+            />
+          </ReviewGrid>
 
-          {data.needsDeparture && (
-            <ReviewGrid className="border-t border-dashed border-[#e4e7ec] pt-5">
-              <ReviewItem label="Departure Flight code" value={data.departureCode} />
-              <ReviewItem label="Departure Date" value={data.departureDate} />
-              <ReviewItem label="Pickup location" value={data.pickup} span2 />
-            </ReviewGrid>
-          )}
+          <ReviewGrid className="border-t border-dashed border-[#d5dde2] pt-5">
+            <ReviewItem label="Departure Flight code" value={data.departureCode || "FF 51A4"} />
+            <ReviewItem label="Departure Date" value={data.departureDate || "24, July 2025"} />
+            <ReviewItem
+              label="Pickup location (Hotel/Address)"
+              value={data.pickup || "Al Faisaliah Hotel, Olaya Street, Riyadh 12212"}
+              span2
+            />
+          </ReviewGrid>
 
-          <ReviewGrid className="border-t border-dashed border-[#e4e7ec] pt-5">
-            <ReviewItem label={`${data.bookingType} Name`} value={data.name} />
-            <ReviewItem label="Number of Bags" value={data.bags} />
-            <ReviewItem label="No. of co-passengers" value={data.coPassengers} />
+          <ReviewGrid className="border-t border-dashed border-[#d5dde2] pt-5">
+            <ReviewItem label={`${data.bookingType || "Individual"} Name`} value={data.name || "King Khalid International Airport"} />
+            <ReviewItem label="Number of Bags" value={data.bags || "4"} />
+            <ReviewItem label="No of co-passengers" value={data.coPassengers || "12"} />
           </ReviewGrid>
         </div>
-      </Section>
+      </section>
 
-      <Section title="Payment">
-        <div className="rounded-lg bg-[#f9fafb] p-4 ring-1 ring-[#eaecf0] ring-inset">
+      <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
+        <h2 className="text-[16px] font-semibold text-brand">Payment</h2>
+        <div className="mt-6 rounded-lg border border-[#eaecf0] bg-[#f9fafb] px-4 py-3">
           <PaymentRow label="Base Price" amount={base} />
-          <PaymentRow label="VAT (15%)" amount={vat} />
-          <PaymentRow label="Discount" amount={-discount} />
-          <div className="mt-2 flex items-center justify-between border-t border-[#eaecf0] pt-3">
-            <span className="text-[15px] font-semibold text-[#101828]">Total Charges</span>
-            <span className="text-[15px] font-semibold text-[#101828]">SAR {total.toLocaleString()}</span>
+          <PaymentRow label="VAT" amount={vat} />
+          <PaymentRow label="Discount" amount={discount} />
+          <div className="mt-3 flex items-center justify-between border-t border-[#eaecf0] pt-3">
+            <span className="text-[14px] font-semibold text-[#101828]">Total Charges</span>
+            <CurrencyAmount amount={total} className="text-[14px] font-semibold text-[#101828]" />
           </div>
         </div>
-      </Section>
+      </section>
     </div>
   );
 }
 
 function ReviewGrid({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div className={`grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 ${className}`}>{children}</div>;
+  return <div className={`grid grid-cols-1 gap-x-7 gap-y-5 sm:grid-cols-2 lg:grid-cols-4 ${className}`}>{children}</div>;
 }
 
 function ReviewItem({ label, value, span2 }: { label: string; value: string; span2?: boolean }) {
@@ -739,14 +772,145 @@ function ReviewItem({ label, value, span2 }: { label: string; value: string; spa
 }
 
 function PaymentRow({ label, amount }: { label: string; amount: number }) {
-  const isNegative = amount < 0;
-  const value = Math.abs(amount).toLocaleString();
   return (
     <div className="flex items-center justify-between py-1.5">
       <span className="text-[14px] font-medium text-[#667085]">{label}</span>
-      <span className="text-[14px] font-medium text-[#344054]">
-        {isNegative ? "− " : ""}SAR {value}
-      </span>
+      <CurrencyAmount amount={amount} className="text-[14px] font-medium text-[#344054]" />
     </div>
+  );
+}
+
+function CurrencyAmount({ amount, className = "" }: { amount: number; className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1 ${className}`}>
+      {amount.toLocaleString()}
+      <SarIcon className="h-3.5 w-3" />
+    </span>
+  );
+}
+
+function SarIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 67 75" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M39.0264 10.8058C41.8394 7.64808 43.5682 6.23042 46.9637 4.43809V57.0198L39.0264 58.66V10.8058Z" fill="currentColor" />
+      <path d="M64.387 37.2414C66.0325 33.7681 66.2261 32.2244 66.6667 28.6613L5.82523 41.8724C4.38244 45.0862 3.91802 46.8827 3.69568 50.0733L64.387 37.2414Z" fill="currentColor" />
+      <path d="M64.387 53.3469C66.0325 49.8736 66.2261 48.33 66.6667 44.7668L39.3168 50.5557C39.1232 53.7395 39.3455 55.3729 39.1232 58.5635L64.387 53.3469Z" fill="currentColor" />
+      <path d="M64.387 69.4502C66.0325 65.9769 66.2261 64.4332 66.6667 60.8701L41.7367 66.2819C40.4783 68.0186 39.7039 70.913 39.1232 74.6668L64.387 69.4502Z" fill="currentColor" />
+      <path d="M24.7973 63.9664C27.2172 60.9755 29.7339 57.2128 31.4762 54.1255L2.12954 60.4864C0.686757 63.7002 0.222341 65.4967 0 68.6872L24.7973 63.9664Z" fill="currentColor" />
+      <path d="M23.539 6.3677C26.352 3.20999 28.0808 1.79233 31.4763 0V54.3184L23.539 55.9585V6.3677Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function AcceptTermsModal({
+  open,
+  onOpenChange,
+  servicePolicyAccepted,
+  onServicePolicyAccepted,
+  airlineInstructionsAccepted,
+  onAirlineInstructionsAccepted,
+  onAccept,
+  isSubmitting,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  servicePolicyAccepted: boolean;
+  onServicePolicyAccepted: (checked: boolean) => void;
+  airlineInstructionsAccepted: boolean;
+  onAirlineInstructionsAccepted: (checked: boolean) => void;
+  onAccept: () => void;
+  isSubmitting: boolean;
+}) {
+  const canAccept = servicePolicyAccepted && airlineInstructionsAccepted && !isSubmitting;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[760px] rounded-2xl p-0" showCloseButton>
+        <DialogPanel className="p-6" scrollFade={false}>
+          <div className="text-center">
+            <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-[#101828]">
+              Accept Terms & Airline Instructions
+            </h2>
+            <p className="mt-2 text-[15px] font-medium text-[#667085]">Last update: August 5, 2025</p>
+          </div>
+
+          <div className="mt-7 grid gap-3">
+            <PolicyCard
+              title="General Service Policy"
+              description="Review our complete service terms, cancellation policy, refund conditions, and baggage handling procedures."
+              cta="View Service Policy"
+            />
+            <PolicyCard
+              title="Airline Instructions"
+              description="Important airline-specific requirements, baggage limits, prohibited items, and check-in procedures."
+              cta="View Airline Instructions"
+            />
+          </div>
+
+          <div className="mt-6 grid gap-3">
+            <AgreementCheckbox
+              checked={servicePolicyAccepted}
+              onCheckedChange={onServicePolicyAccepted}
+              label="I have reviewed and understand the General Service Policy including all terms, conditions, and cancellation procedures."
+            />
+            <AgreementCheckbox
+              checked={airlineInstructionsAccepted}
+              onCheckedChange={onAirlineInstructionsAccepted}
+              label="I have reviewed the Airline Instructions and confirm that my baggage complies with all airline requirements and regulations."
+            />
+          </div>
+        </DialogPanel>
+
+        <DialogFooter className="gap-3 bg-white px-6 py-4">
+          <DialogClose
+            render={
+              <SecondaryButton type="button" className="h-10 px-5">
+                Cancel
+              </SecondaryButton>
+            }
+          />
+          <PrimaryButton type="button" className="h-10 px-5" disabled={!canAccept} onClick={onAccept}>
+            {isSubmitting ? "Creating…" : "Accept & Create Booking"}
+          </PrimaryButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PolicyCard({ title, description, cta }: { title: string; description: string; cta: string }) {
+  return (
+    <article className="rounded-xl border border-[#d5dde2] bg-white p-4">
+      <h3 className="text-[16px] font-semibold text-[#101828]">{title}</h3>
+      <p className="mt-2 text-[14px] font-medium leading-6 text-[#667085]">{description}</p>
+      <button
+        type="button"
+        className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-semibold text-brand transition duration-100 ease-linear hover:brightness-90"
+      >
+        {cta}
+        <ArrowUpRight width={16} height={16} />
+      </button>
+    </article>
+  );
+}
+
+function AgreementCheckbox({
+  checked,
+  onCheckedChange,
+  label,
+}: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  label: string;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-lg p-1.5 transition duration-100 ease-linear hover:bg-[#f9fafb]">
+      <Checkbox
+        checked={checked}
+        onCheckedChange={(value) => onCheckedChange(value === true)}
+        className="mt-0.5 border-[#d0d5dd] data-checked:border-[#1570ef] data-checked:bg-[#1570ef]"
+      />
+      <span className="text-[14px] font-semibold leading-6 text-[#101828]">{label}</span>
+    </label>
   );
 }

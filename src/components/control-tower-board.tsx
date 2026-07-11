@@ -338,6 +338,22 @@ function ControlTowerSettingsDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const [direction, setDirection] = useState<"arrivals" | "departures">("arrivals");
+  const [settings, setSettings] = useState({
+    monitoringWindow: "70",
+    bagRatio: "70",
+    warehouseIntake: "1.5",
+    screeningCompletion: "6",
+    loadingCompletion: "3",
+    finalReadiness: "1",
+    atRiskThreshold: "70",
+    criticalThreshold: "40",
+  });
+
+  const updateSetting = (key: keyof typeof settings) => (value: string) => {
+    setSettings((current) => ({ ...current, [key]: value }));
+  };
+
   return (
     <Drawer open={open} onOpenChange={onOpenChange} position="right">
       <DrawerPopup className="max-w-[580px] overflow-hidden bg-[#f8fafc]" position="right">
@@ -369,10 +385,26 @@ function ControlTowerSettingsDrawer({
               className="mt-5 grid grid-cols-2 rounded-lg bg-[#f2f4f7] p-1 text-[14px] font-semibold text-[#667085]"
               aria-label="Flight direction"
             >
-              <button className="h-9 rounded-md bg-white text-[#22292f] shadow-[0_1px_2px_rgba(16,24,40,0.06)] ring-1 ring-[#d0d5dd] ring-inset">
+              <button
+                type="button"
+                onClick={() => setDirection("arrivals")}
+                className={`h-9 rounded-md transition duration-100 ease-linear ${
+                  direction === "arrivals"
+                    ? "bg-white text-[#22292f] shadow-[0_1px_2px_rgba(16,24,40,0.06)] ring-1 ring-[#d0d5dd] ring-inset"
+                    : "hover:bg-white hover:text-[#344054]"
+                }`}
+              >
                 Arrivals
               </button>
-              <button className="h-9 rounded-md transition duration-100 ease-linear hover:bg-white hover:text-[#344054]">
+              <button
+                type="button"
+                onClick={() => setDirection("departures")}
+                className={`h-9 rounded-md transition duration-100 ease-linear ${
+                  direction === "departures"
+                    ? "bg-white text-[#22292f] shadow-[0_1px_2px_rgba(16,24,40,0.06)] ring-1 ring-[#d0d5dd] ring-inset"
+                    : "hover:bg-white hover:text-[#344054]"
+                }`}
+              >
                 Departures
               </button>
             </div>
@@ -388,7 +420,8 @@ function ControlTowerSettingsDrawer({
                 <SettingCard
                   title="Monitoring window"
                   description="How far ahead of schedule time of departure to begin tracking flights"
-                  value="70"
+                  value={settings.monitoringWindow}
+                  onChange={updateSetting("monitoringWindow")}
                   suffix="hours"
                 />
               </SettingsSection>
@@ -401,7 +434,8 @@ function ControlTowerSettingsDrawer({
                 <SettingCard
                   title="Default bag ratio"
                   description="Bags per passenger for expected bag calculation"
-                  value="70"
+                  value={settings.bagRatio}
+                  onChange={updateSetting("bagRatio")}
                   suffix="bags/pax"
                   note="Example: 200 passengers x 1.5 = 300 expected bags"
                 />
@@ -413,10 +447,10 @@ function ControlTowerSettingsDrawer({
                 title="Bag Distribution Stage Cutoffs"
                 description="Define when each stage must be completed, relative to schedule time of departure (STD)"
               >
-                <CutoffRow label="Warehouse Intake" value="1.5" suffix="hrs before STD" />
-                <CutoffRow label="Screening Completion" value="6" suffix="hrs before STD" />
-                <CutoffRow label="Loading Completion" value="3" suffix="hrs before STD" />
-                <CutoffRow label="Final Readiness" value="1" suffix="hrs before STD" />
+                <CutoffRow label="Warehouse Intake" value={settings.warehouseIntake} onChange={updateSetting("warehouseIntake")} suffix="hrs before STD" />
+                <CutoffRow label="Screening Completion" value={settings.screeningCompletion} onChange={updateSetting("screeningCompletion")} suffix="hrs before STD" />
+                <CutoffRow label="Loading Completion" value={settings.loadingCompletion} onChange={updateSetting("loadingCompletion")} suffix="hrs before STD" />
+                <CutoffRow label="Final Readiness" value={settings.finalReadiness} onChange={updateSetting("finalReadiness")} suffix="hrs before STD" />
               </SettingsSection>
 
               <SettingsSection
@@ -425,8 +459,8 @@ function ControlTowerSettingsDrawer({
                 title="Risk Rules"
                 description="Percentage of bags that must reach the expected stage by cutoff. Below these, flights are flagged."
               >
-                <RiskRow color="#f79009" label="At risk threshold" value="70" />
-                <RiskRow color="#f04438" label="Critical threshold" value="40" />
+                <RiskRow color="#f79009" label="At risk threshold" value={settings.atRiskThreshold} onChange={updateSetting("atRiskThreshold")} />
+                <RiskRow color="#f04438" label="Critical threshold" value={settings.criticalThreshold} onChange={updateSetting("criticalThreshold")} />
               </SettingsSection>
             </div>
           </div>
@@ -438,7 +472,7 @@ function ControlTowerSettingsDrawer({
               </p>
               <div className="flex items-center gap-2">
                 <DrawerClose render={<Button color="secondary">Cancel</Button>} />
-                <Button>Save Settings</Button>
+                <Button onClick={() => onOpenChange(false)}>Save Settings</Button>
               </div>
             </div>
           </div>
@@ -483,12 +517,14 @@ function SettingCard({
   title,
   description,
   value,
+  onChange,
   suffix,
   note,
 }: {
   title: string;
   description: string;
   value: string;
+  onChange: (value: string) => void;
   suffix: string;
   note?: string;
 }) {
@@ -499,7 +535,7 @@ function SettingCard({
           <p className="text-[15px] font-semibold text-[#101828]">{title}</p>
           <p className="mt-1 text-[14px] font-medium leading-5 text-[#667085]">{description}</p>
         </div>
-        <ValuePill value={value} suffix={suffix} />
+        <EditableValueField value={value} onChange={onChange} suffix={suffix} ariaLabel={title} />
       </div>
       {note && (
         <div className="mt-3 rounded-md bg-white px-3 py-2 text-[12px] font-medium text-[#667085] ring-1 ring-[#eaecf0] ring-inset">
@@ -510,11 +546,21 @@ function SettingCard({
   );
 }
 
-function CutoffRow({ label, value, suffix }: { label: string; value: string; suffix: string }) {
+function CutoffRow({
+  label,
+  value,
+  onChange,
+  suffix,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  suffix: string;
+}) {
   return (
     <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 rounded-lg bg-[#f8fafc] px-3 py-2 ring-1 ring-[#eaecf0] ring-inset">
       <span className="text-[14px] font-semibold text-[#22292f]">{label}</span>
-      <ValuePill value={value} suffix={suffix} />
+      <EditableValueField value={value} onChange={onChange} suffix={suffix} ariaLabel={label} />
     </div>
   );
 }
@@ -523,10 +569,12 @@ function RiskRow({
   color,
   label,
   value,
+  onChange,
 }: {
   color: string;
   label: string;
   value: string;
+  onChange: (value: string) => void;
 }) {
   return (
     <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 rounded-lg bg-[#f8fafc] px-3 py-2 ring-1 ring-[#eaecf0] ring-inset">
@@ -536,18 +584,38 @@ function RiskRow({
       </span>
       <span className="flex items-center gap-2 text-[14px] font-medium text-[#667085]">
         Below
-        <ValuePill value={value} suffix="%" />
+        <EditableValueField value={value} onChange={onChange} suffix="%" ariaLabel={label} className="min-w-[92px]" />
       </span>
     </div>
   );
 }
 
-function ValuePill({ value, suffix }: { value: string; suffix: string }) {
+function EditableValueField({
+  value,
+  onChange,
+  suffix,
+  ariaLabel,
+  className = "",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  suffix: string;
+  ariaLabel: string;
+  className?: string;
+}) {
   return (
-    <span className="inline-flex h-9 min-w-[92px] shrink-0 items-center justify-end rounded-lg bg-white px-3 text-[14px] font-semibold text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset">
-      {value}
-      <span className="ml-1 font-medium text-[#9aabba]">{suffix}</span>
-    </span>
+    <label
+      className={`inline-flex h-9 min-w-[126px] shrink-0 items-center rounded-lg bg-white text-[14px] font-semibold text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus-within:ring-2 focus-within:ring-brand ${className}`}
+    >
+      <input
+        aria-label={ariaLabel}
+        inputMode="decimal"
+        value={value}
+        onChange={(event) => onChange(event.target.value.replace(/[^\d.]/g, ""))}
+        className="h-full min-w-0 flex-1 bg-transparent px-3 text-right text-[14px] font-semibold text-[#101828] outline-none"
+      />
+      <span className="shrink-0 pr-3 font-medium whitespace-nowrap text-[#9aabba]">{suffix}</span>
+    </label>
   );
 }
 
