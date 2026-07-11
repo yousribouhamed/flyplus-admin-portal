@@ -36,6 +36,12 @@ const bookingLabel: Record<Booking["status"], string> = {
   delivery: "Out for Delivery",
 };
 
+const finalStatuses = new Set<Booking["status"]>(["cancelled", "completed"]);
+
+function isLiveBooking(booking: Booking) {
+  return !finalStatuses.has(booking.status);
+}
+
 const bags = [
   { id: "Bag-001", status: "Delivered", tone: "Delivered" as StatusBadgeTone },
   { id: "Bag-002", status: "Delayed - At Checkout", tone: "Delivery Failed" as StatusBadgeTone },
@@ -103,6 +109,7 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
   const [driverModalOpen, setDriverModalOpen] = useState(false);
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
   const [paymentHistoryModalOpen, setPaymentHistoryModalOpen] = useState(false);
+  const liveBooking = isLiveBooking(booking);
 
   return (
     <>
@@ -111,10 +118,19 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
           <div className="flex items-center gap-2 text-[14px] font-semibold text-[#22292f]">
             <span>Status:</span>
             <StatusBadge tone={bookingTone[booking.status]}>{bookingLabel[booking.status]}</StatusBadge>
-            <RecentUpdateMark label="Booking status synced" />
+            {liveBooking ? (
+              <RecentUpdateMark label="Booking status synced" />
+            ) : (
+              <span className="text-[13px] font-semibold text-[#859bab]">
+                Final update received. Live connection stopped.
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2">
-            <LiveUpdateStatus label="Booking details" />
+            <LiveUpdateStatus
+              label="Booking details"
+              connection={liveBooking ? "live" : "paused"}
+            />
             <Button color="secondary">Push Booking</Button>
           </div>
         </div>
@@ -151,6 +167,7 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
         {tab === "details" && (
           <DetailsTab
             booking={booking}
+            liveBooking={liveBooking}
             onRequestMover={() => setMoverModalOpen(true)}
             onRequestDriver={() => setDriverModalOpen(true)}
             onViewInvoice={() => setInvoiceModalOpen(true)}
@@ -171,12 +188,14 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
 
 function DetailsTab({
   booking,
+  liveBooking,
   onRequestMover,
   onRequestDriver,
   onViewInvoice,
   onViewPaymentHistory,
 }: {
   booking: Booking;
+  liveBooking: boolean;
   onRequestMover: () => void;
   onRequestDriver: () => void;
   onViewInvoice: () => void;
@@ -186,7 +205,7 @@ function DetailsTab({
     <div className="flex flex-col gap-4">
       <InfoCard
         title="Driver Details"
-        titleTrailing={<RecentUpdateMark label="Driver assignment synced" />}
+        titleTrailing={liveBooking ? <RecentUpdateMark label="Driver assignment synced" /> : undefined}
         action={
           <Button color="secondary" iconLeading={LiveLocationIcon} className="h-8">
             Live Location
@@ -196,7 +215,7 @@ function DetailsTab({
         <FieldGrid>
           <Field label="Driver name" value={<UpdatedValue>Yousri Bouhamed</UpdatedValue>} />
           <Field label="Phone number" value="+971 5 8627 2193" />
-          <Field label="ETA of arrival" value="in 23 mins" />
+          <Field label="ETA of arrival" value={<UpdatedValue>in 23 mins</UpdatedValue>} />
           <Field label="Pickup Time" value="28 Aug, 2024 | 11:20 AM - 1:20 PM" wide />
           <Field label="Pickup Address" value="Jeddah, Saudi Arabia" />
           <Field label="Villa" value="41" />

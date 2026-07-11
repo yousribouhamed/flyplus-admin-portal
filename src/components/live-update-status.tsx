@@ -2,12 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-type ConnectionState = "live" | "reconnecting" | "offline";
+type ConnectionState = "live" | "reconnecting" | "offline" | "paused";
 
 const connectionCopy: Record<ConnectionState, { label: string; className: string }> = {
   live: { label: "Live", className: "bg-[#ecfdf3] text-[#027a48]" },
   reconnecting: { label: "Reconnecting", className: "bg-[#fffaeb] text-[#b54708]" },
   offline: { label: "Offline", className: "bg-[#fef3f2] text-[#b42318]" },
+  paused: { label: "Final", className: "bg-[#f2f4f7] text-[#475467]" },
 };
 
 function formatTime(date: Date) {
@@ -15,6 +16,7 @@ function formatTime(date: Date) {
 }
 
 export function LiveUpdateStatus({
+  label,
   connection = "live",
   className = "",
 }: {
@@ -41,7 +43,8 @@ export function LiveUpdateStatus({
         {state.label}
       </span>
       <span className="hidden items-center gap-1 text-[#667085] md:inline-flex">
-        Last updated {updatedAt || "--:--"}
+        {label ? `${label} · ` : ""}
+        {connection === "paused" ? "Final update" : `Last updated ${updatedAt || "--:--"}`}
       </span>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Tabs } from "@/components/base/tabs";
+import { LiveUpdateStatus, UpdatedValue } from "@/components/live-update-status";
 import { LIVE_DRIVERS, type DriverAvailability, type LiveDriver } from "@/data";
 import { Search } from "@/icons";
 
@@ -84,7 +85,7 @@ function DriverCard({
               <span className="font-semibold text-[#344054]">
                 Booking #{driver.bookingId}
               </span>
-              <span className="font-semibold text-brand">ETA {driver.eta}</span>
+              <UpdatedValue>ETA {driver.eta}</UpdatedValue>
             </div>
             <div className="flex items-center gap-1.5 text-[12px] text-[#667085]">
               <span className="size-1.5 rounded-full bg-[#12b76a]" />
@@ -213,14 +214,10 @@ function MapPanel({
         );
       })}
 
-      {/* Live indicator */}
-      <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-[#344054] shadow-[0_2px_8px_rgba(16,24,40,0.12)] ring-1 ring-[#eaecf0]">
-        <span className="relative flex size-2">
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#12b76a] opacity-75" />
-          <span className="relative inline-flex size-2 rounded-full bg-[#12b76a]" />
-        </span>
-        Live
-      </div>
+      <LiveUpdateStatus
+        label="Driver locations"
+        className="pointer-events-none absolute left-4 top-4 rounded-full bg-white/95 shadow-[0_2px_8px_rgba(16,24,40,0.12)] ring-1 ring-[#eaecf0]"
+      />
 
       {/* Zoom controls */}
       <div className="absolute right-4 top-4 flex flex-col overflow-hidden rounded-lg bg-white shadow-[0_2px_8px_rgba(16,24,40,0.12)] ring-1 ring-[#eaecf0]">

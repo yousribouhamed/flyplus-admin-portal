@@ -5,21 +5,26 @@ import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import { TableActionsMenu } from "@/components/table-actions-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RecentUpdateMark, recentlyUpdatedRowClass } from "@/components/live-update-status";
-import { BOOKINGS, STATUS, type Booking } from "../data";
-import { ChevronsUpDown, ChevronLeft, ChevronRight } from "../icons";
+import { STATUS, type Booking } from "@/data";
+import {
+  compareSortValues,
+  getSortValue,
+  type BookingRow,
+  type BookingStatusFilter,
+  type SortDirection,
+  type SortKey,
+} from "@/lib/booking-discovery";
+import { ChevronLeft, ChevronRight, ChevronsUpDown } from "../icons";
+
+export type { BookingStatusFilter } from "@/lib/booking-discovery";
 
 const COLS =
-  "grid-cols-[44px_minmax(92px,0.65fr)_minmax(150px,0.95fr)_minmax(165px,1fr)_minmax(170px,1fr)_minmax(96px,0.65fr)_minmax(170px,1fr)_minmax(210px,1.25fr)_minmax(142px,0.8fr)_minmax(72px,0.4fr)]";
+  "grid-cols-[44px_minmax(96px,0.65fr)_minmax(150px,0.95fr)_minmax(165px,1fr)_minmax(170px,1fr)_minmax(120px,0.75fr)_minmax(170px,1fr)_minmax(210px,1.25fr)_minmax(142px,0.8fr)_minmax(72px,0.4fr)]";
 
-type SortDirection = "asc" | "desc";
-type SortKey =
-  | "bookingId"
-  | "bookingDate"
-  | "selectedServiceSlot"
-  | "customerName"
-  | "airline"
-  | "serviceType"
-  | "bookingStatus";
+const defaultSort = { key: "selectedServiceSlot", direction: "asc" } satisfies {
+  key: SortKey;
+  direction: SortDirection;
+};
 
 const columns = [
   { key: "select", label: "" },
@@ -47,102 +52,43 @@ function BookingStatusBadge({ status }: { status: Booking["status"] }) {
   return <StatusBadge tone={bookingStatusTone[status]}>{label}</StatusBadge>;
 }
 
-const flightDetails = [
-  { airline: "Saudi Airlines", flightNumber: "SV 4582", flightTime: "06:15 PM" },
-  { airline: "Saudi Airlines", flightNumber: "SV 9811", flightTime: "02:40 PM" },
-  { airline: "Saudi Airlines", flightNumber: "SV 3321", flightTime: "09:10 PM" },
-  { airline: "Saudi Airlines", flightNumber: "SV 1047", flightTime: "11:25 AM" },
-  { airline: "Saudi Airlines", flightNumber: "SV 7860", flightTime: "08:05 AM" },
-  { airline: "Saudi Airlines", flightNumber: "SV 5529", flightTime: "10:55 PM" },
-];
-
-function getFlightDetails(index: number) {
-  return flightDetails[index % flightDetails.length];
-}
-
-function getSelectedServiceSlot(booking: Booking) {
-  if (booking.service === "Door to Door") return `Pickup ${booking.time} · Drop-off ${booking.time}`;
-  return `${booking.service === "Arrival" ? "Pickup" : "Drop-off"} ${booking.time}`;
-}
-
-function getDisplayLocation(booking: Booking) {
-  if (booking.service === "Door to Door") return "King Abdulaziz Intl → Jeddah Corniche";
-  return booking.service === "Arrival"
-    ? "King Abdulaziz Intl, Jeddah"
-    : "Jeddah Corniche, Jeddah";
-}
-
-function getBookingTimestamp(booking: Booking) {
-  const timestamp = Date.parse(`${booking.date} ${booking.time}`);
-  return Number.isNaN(timestamp) ? 0 : timestamp;
-}
-
-function getSortValue(booking: Booking, index: number, sortKey: SortKey) {
-  const flight = getFlightDetails(index);
-
-  switch (sortKey) {
-    case "bookingId":
-      return Number(booking.id) || booking.id;
-    case "bookingDate":
-      return getBookingTimestamp(booking);
-    case "selectedServiceSlot":
-      return getBookingTimestamp(booking);
-    case "customerName":
-      return booking.customer.toLowerCase();
-    case "airline":
-      return `${flight.airline} ${flight.flightNumber}`.toLowerCase();
-    case "serviceType":
-      return booking.service.toLowerCase();
-    case "bookingStatus":
-      return STATUS[booking.status].label.toLowerCase();
-  }
-}
-
-function compareSortValues(a: string | number, b: string | number) {
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
-}
-
-export type BookingStatusFilter = "all" | Booking["status"];
-
 interface BookingsTableProps {
-  statusFilter?: BookingStatusFilter;
+  rows: BookingRow[];
   onSelectedCountChange?: (count: number) => void;
 }
 
 export default function BookingsTable({
-  statusFilter = "all",
+  rows,
   onSelectedCountChange,
 }: BookingsTableProps) {
   const [selectedRows, setSelectedRows] = useState<Set<string>>(() => new Set());
-  const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({
-    key: "bookingDate",
-    direction: "desc",
-  });
+  const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>(defaultSort);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
-  const bookings = useMemo(
-    () => {
-      const filtered = BOOKINGS.map((booking, index) => ({
-        booking,
-        key: `${booking.id}-${booking.customer}-${index}`,
-        index,
-      })).filter(({ booking }) => statusFilter === "all" || booking.status === statusFilter);
-
-      return filtered.sort((a, b) => {
-        const result = compareSortValues(
-          getSortValue(a.booking, a.index, sort.key),
-          getSortValue(b.booking, b.index, sort.key),
-        );
+  const sortedRows = useMemo(
+    () =>
+      [...rows].sort((a, b) => {
+        const result = compareSortValues(getSortValue(a, sort.key), getSortValue(b, sort.key));
         return sort.direction === "asc" ? result : -result;
-      });
-    },
-    [statusFilter, sort],
+      }),
+    [rows, sort],
   );
 
-  const visibleKeys = useMemo(() => bookings.map(({ key }) => key), [bookings]);
+  const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const startIndex = sortedRows.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const endIndex = Math.min(sortedRows.length, safePage * pageSize);
+  const pageRows = sortedRows.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const visibleKeys = useMemo(() => pageRows.map(({ key }) => key), [pageRows]);
   const allVisibleSelected =
     visibleKeys.length > 0 && visibleKeys.every((key) => selectedRows.has(key));
   const someVisibleSelected = visibleKeys.some((key) => selectedRows.has(key));
+
+  useEffect(() => {
+    setPage(1);
+  }, [rows.length, pageSize, sort]);
 
   useEffect(() => {
     onSelectedCountChange?.(selectedRows.size);
@@ -170,18 +116,17 @@ export default function BookingsTable({
   }
 
   function toggleSort(sortKey: SortKey) {
-    setSort((current) =>
-      current.key === sortKey
-        ? { key: sortKey, direction: current.direction === "asc" ? "desc" : "asc" }
-        : { key: sortKey, direction: "asc" },
-    );
+    setSort((current) => {
+      if (current.key !== sortKey) return { key: sortKey, direction: "asc" };
+      if (current.direction === "asc") return { key: sortKey, direction: "desc" };
+      return defaultSort;
+    });
   }
 
   return (
     <div className="flex flex-col gap-4" style={{ fontFamily: "var(--font-ui)" }}>
       <div className="overflow-x-auto">
         <div className="min-w-[1120px]">
-          {/* Header */}
           <div className={`grid w-full ${COLS} items-center rounded-lg bg-[#eceff2]`}>
             {columns.map((c) => (
               <div
@@ -225,23 +170,22 @@ export default function BookingsTable({
             ))}
           </div>
 
-          {/* Body */}
           <div className="rounded-xl">
-            {bookings.map(({ booking: b, key, index }, i) => {
-              const recentlyUpdated = i === 0 || i === 2;
-              const flight = getFlightDetails(index);
+            {pageRows.map((row, i) => {
+              const b = row.booking;
+              const recentlyUpdated = row.index === 0 || row.index === 2;
 
               return (
                 <div
-                  key={key}
+                  key={row.key}
                   className={`grid w-full ${COLS} items-center ${
                     recentlyUpdated ? recentlyUpdatedRowClass : ""
-                  } ${i !== bookings.length - 1 ? "border-b border-[#d5dde2]" : ""}`}
+                  } ${i !== pageRows.length - 1 ? "border-b border-[#d5dde2]" : ""}`}
                 >
                   <Cell>
                     <UntitledTableCheckbox
-                      checked={selectedRows.has(key)}
-                      onChange={() => toggleRow(key)}
+                      checked={selectedRows.has(row.key)}
+                      onChange={() => toggleRow(row.key)}
                       label={`Select booking for ${b.customer}`}
                     />
                   </Cell>
@@ -250,68 +194,95 @@ export default function BookingsTable({
                     <div>
                       <p className="whitespace-nowrap text-[13px] font-semibold text-[#22292f]">{b.date}</p>
                       <p className="text-[12px] font-medium text-[#667085]">Created {b.time}</p>
-                      {i === 0 && <RecentUpdateMark label="New booking" />}
+                      {row.index === 0 && <RecentUpdateMark label="New booking" />}
                     </div>
                   </Cell>
                   <Cell>
                     <div>
-                      <p className="text-[14px] font-medium text-[#22292f]">
-                        {b.customer}
-                      </p>
+                      <p className="text-[14px] font-medium text-[#22292f]">{b.customer}</p>
                       <p className="text-[12px] text-[#859bab]">{b.phone}</p>
                     </div>
                   </Cell>
                   <Cell>
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold">{flight.airline}</p>
+                      <p className="truncate text-[13px] font-semibold">{row.flight.airline}</p>
                       <p className="truncate text-[12px] font-medium text-[#667085]">
-                        {flight.flightNumber} · {flight.flightTime}
+                        {row.flight.flightNumber} · {row.flight.flightTime}
                       </p>
                     </div>
                   </Cell>
-                  <Cell>{b.service}</Cell>
+                  <Cell>{row.serviceType}</Cell>
                   <Cell>
-                    <span className="line-clamp-2 leading-5">{getSelectedServiceSlot(b)}</span>
+                    <span className="line-clamp-2 leading-5">{row.selectedServiceSlot}</span>
                   </Cell>
                   <Cell>
-                    <span className="line-clamp-2 leading-5">{getDisplayLocation(b)}</span>
+                    <span className="line-clamp-2 leading-5">{row.displayLocation}</span>
                   </Cell>
                   <Cell>
                     <div className="grid gap-1">
                       <BookingStatusBadge status={b.status} />
-                      {i === 2 && <RecentUpdateMark label="Status synced" />}
+                      {row.index === 2 && <RecentUpdateMark label="Status synced" />}
                     </div>
                   </Cell>
                   <Cell>
                     <TableActionsMenu
                       label={b.customer}
-                      viewHref={`/customer-booking/${encodeURIComponent(key)}`}
+                      viewHref={`/customer-booking/${encodeURIComponent(row.key)}`}
                     />
                   </Cell>
                 </div>
               );
             })}
-            {bookings.length === 0 && (
-              <div className="flex min-h-[120px] items-center justify-center text-[14px] font-medium text-[#667085]">
-                No bookings match this status.
+            {pageRows.length === 0 && (
+              <div className="flex min-h-[140px] items-center justify-center rounded-xl border border-[#eaecf0] text-[14px] font-medium text-[#667085]">
+                No bookings match the current search and filters.
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Pagination */}
-      <div className="flex items-center justify-between">
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronLeft width={18} height={18} />
-        </button>
-        <p className="text-[15px] font-medium text-muted">
-          Page <span className="text-[#22292f]">1</span> of{" "}
-          <span className="text-[#22292f]">10</span>
-        </p>
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronRight width={18} height={18} />
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-[#667085]">
+          <span>
+            Showing <span className="font-semibold text-[#344054]">{startIndex}</span>-
+            <span className="font-semibold text-[#344054]">{endIndex}</span> of{" "}
+            <span className="font-semibold text-[#344054]">{sortedRows.length}</span> bookings
+          </span>
+          <label className="flex items-center gap-2">
+            <span>Rows</span>
+            <select
+              value={pageSize}
+              onChange={(event) => setPageSize(Number(event.target.value))}
+              className="h-8 rounded-md border border-[#d0d5dd] bg-white px-2 text-[13px] font-semibold text-[#344054] outline-none"
+            >
+              {[10, 25, 50, 100].map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <PaginationButton onClick={() => setPage(1)} disabled={safePage === 1}>
+            First
+          </PaginationButton>
+          <IconPaginationButton onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={safePage === 1}>
+            <ChevronLeft width={18} height={18} />
+          </IconPaginationButton>
+          <p className="min-w-[92px] text-center text-[14px] font-medium text-[#667085]">
+            Page <span className="text-[#22292f]">{safePage}</span> of{" "}
+            <span className="text-[#22292f]">{pageCount}</span>
+          </p>
+          <IconPaginationButton onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={safePage === pageCount}>
+            <ChevronRight width={18} height={18} />
+          </IconPaginationButton>
+          <PaginationButton onClick={() => setPage(pageCount)} disabled={safePage === pageCount}>
+            Last
+          </PaginationButton>
+        </div>
       </div>
     </div>
   );
@@ -341,8 +312,36 @@ function UntitledTableCheckbox({
 
 function Cell({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`flex min-h-[52px] min-w-0 items-center px-2.5 py-2.5 text-[13px] font-medium text-[#22292f] ${className}`}>
+    <div className={`flex min-h-[52px] min-w-0 items-center px-2.5 py-2.5 text-left text-[13px] font-medium text-[#22292f] ${className}`}>
       {children}
     </div>
+  );
+}
+
+function PaginationButton({
+  children,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      {...props}
+      className="h-9 rounded-md border border-[#e4e4e4] px-3 text-[13px] font-semibold text-[#344054] transition duration-100 ease-linear hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-45"
+    >
+      {children}
+    </button>
+  );
+}
+
+function IconPaginationButton({
+  children,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      {...props}
+      className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] transition duration-100 ease-linear hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-45"
+    >
+      {children}
+    </button>
   );
 }
