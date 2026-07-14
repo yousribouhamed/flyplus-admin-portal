@@ -421,19 +421,22 @@ export const INCIDENTS: Incident[] = [
 ];
 
 export interface ServiceCoverage {
+  id: string;
   type: "Individual" | "Group";
   airport: string;
   location: string;
   radius: number;
+  serviceType: "Pickup" | "Dropoff";
+  inCityRadius: number;
 }
 
 export const SERVICE_COVERAGE: ServiceCoverage[] = [
-  { type: "Individual", airport: "Prince Mohammad Bin Abdulaziz International Airport", location: "Jeddah", radius: 30 },
-  { type: "Group", airport: "Al-Ahsa International Airport", location: "Damma", radius: 14 },
-  { type: "Group", airport: "Ta'if Regional Airport", location: "Taif", radius: 120 },
-  { type: "Individual", airport: "Gassim Airport", location: "Mecca", radius: 60 },
-  { type: "Individual", airport: "Ha'il International Airport", location: "Meddinah", radius: 45 },
-  { type: "Individual", airport: "Abha International Airport", location: "Riyadh", radius: 25 },
+  { id: "coverage-1", type: "Individual", airport: "Prince Mohammad Bin Abdulaziz International Airport", location: "Jeddah", radius: 30, serviceType: "Pickup", inCityRadius: 20 },
+  { id: "coverage-2", type: "Group", airport: "Al-Ahsa International Airport", location: "Damma", radius: 14, serviceType: "Pickup", inCityRadius: 10 },
+  { id: "coverage-3", type: "Group", airport: "Ta'if Regional Airport", location: "Taif", radius: 120, serviceType: "Dropoff", inCityRadius: 20 },
+  { id: "coverage-4", type: "Individual", airport: "Gassim Airport", location: "Mecca", radius: 60, serviceType: "Pickup", inCityRadius: 20 },
+  { id: "coverage-5", type: "Individual", airport: "Ha'il International Airport", location: "Meddinah", radius: 45, serviceType: "Dropoff", inCityRadius: 20 },
+  { id: "coverage-6", type: "Individual", airport: "Abha International Airport", location: "Riyadh", radius: 25, serviceType: "Pickup", inCityRadius: 15 },
 ];
 
 export type UserStatus = "active" | "inactive";
@@ -1112,5 +1115,101 @@ export const KNOWLEDGE_DOCUMENTS: KnowledgeDocument[] = [
     language: "English",
     version: "v1",
     status: "active",
+  },
+];
+
+export type CancellationRefundStatus = "refunded" | "processing" | "none";
+
+export interface CancellationRecord {
+  id: string;
+  bookingRef: string;
+  bookingType: "Customer" | "Left Behind";
+  customer: string;
+  reasonCategory: string;
+  reason: string;
+  eligibility: "full" | "partial" | "none";
+  refundAmount: number;
+  refundDestination: "card" | "credit" | "none";
+  paymentMethod: "card" | "credit";
+  refundStatus: CancellationRefundStatus;
+  admin: string;
+  timestamp: string;
+}
+
+export const CANCELLATIONS: CancellationRecord[] = [
+  {
+    id: "CXL-10428",
+    bookingRef: "58961",
+    bookingType: "Customer",
+    customer: "Aaliyah Khan",
+    reasonCategory: "operational-failure",
+    reason: "Operational issue / service failure (Fly+, airport, or airline)",
+    eligibility: "full",
+    refundAmount: 2184,
+    refundDestination: "card",
+    paymentMethod: "card",
+    refundStatus: "refunded",
+    admin: "Yousri Bouhamed",
+    timestamp: "Jul 11, 2026 · 4:12 PM",
+  },
+  {
+    id: "CXL-10427",
+    bookingRef: "58840",
+    bookingType: "Customer",
+    customer: "Diego Morales",
+    reasonCategory: "passenger-request",
+    reason: "Passenger request (outside 24h window)",
+    eligibility: "partial",
+    refundAmount: 1067,
+    refundDestination: "credit",
+    paymentMethod: "credit",
+    refundStatus: "processing",
+    admin: "Christina Papadopoulos",
+    timestamp: "Jul 10, 2026 · 11:38 AM",
+  },
+  {
+    id: "CXL-10426",
+    bookingRef: "LB-3391",
+    bookingType: "Left Behind",
+    customer: "Rami Bouhamed",
+    reasonCategory: "within-24h",
+    reason: "Cancelled within 24h of booking",
+    eligibility: "full",
+    refundAmount: 450,
+    refundDestination: "card",
+    paymentMethod: "card",
+    refundStatus: "refunded",
+    admin: "Ayax Bader",
+    timestamp: "Jul 9, 2026 · 9:02 AM",
+  },
+  {
+    id: "CXL-10425",
+    bookingRef: "58712",
+    bookingType: "Customer",
+    customer: "Kenji Tanaka",
+    reasonCategory: "policy-violation",
+    reason: "Policy violation / fraudulent booking",
+    eligibility: "none",
+    refundAmount: 0,
+    refundDestination: "none",
+    paymentMethod: "card",
+    refundStatus: "none",
+    admin: "Yousri Bouhamed",
+    timestamp: "Jul 8, 2026 · 6:47 PM",
+  },
+  {
+    id: "CXL-10424",
+    bookingRef: "LB-3382",
+    bookingType: "Left Behind",
+    customer: "Fatima Al-Sayed",
+    reasonCategory: "last-minute",
+    reason: "Last-minute cancellation (less than 3 days to departure)",
+    eligibility: "none",
+    refundAmount: 0,
+    refundDestination: "none",
+    paymentMethod: "credit",
+    refundStatus: "none",
+    admin: "Wafa Idrissi",
+    timestamp: "Jul 7, 2026 · 2:15 PM",
   },
 ];

@@ -15,9 +15,12 @@ interface TableActionsMenuProps {
   label?: string;
   /** When set, the "View" item navigates to this route. */
   viewHref?: string;
+  hideView?: boolean;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }
 
-export function TableActionsMenu({ label = "row", viewHref }: TableActionsMenuProps) {
+export function TableActionsMenu({ label = "row", viewHref, hideView = false, onEdit, onDelete }: TableActionsMenuProps) {
   return (
     <Menu>
       <MenuTrigger
@@ -27,14 +30,14 @@ export function TableActionsMenu({ label = "row", viewHref }: TableActionsMenuPr
         <MoreVertical width={18} height={18} />
       </MenuTrigger>
       <MenuPopup align="end" sideOffset={6} className="w-36">
-        {viewHref ? (
+        {!hideView && (viewHref ? (
           <MenuLinkItem render={<Link href={viewHref} />}>View</MenuLinkItem>
         ) : (
           <MenuItem>View</MenuItem>
-        )}
-        <MenuItem>Edit</MenuItem>
-        <MenuSeparator />
-        <MenuItem variant="destructive">Delete</MenuItem>
+        ))}
+        <MenuItem onClick={onEdit}>Edit</MenuItem>
+        {!hideView && <MenuSeparator />}
+        <MenuItem variant="destructive" onClick={onDelete}>Delete</MenuItem>
       </MenuPopup>
     </Menu>
   );

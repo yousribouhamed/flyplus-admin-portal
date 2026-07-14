@@ -1,9 +1,13 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
 import { TableActionsMenu } from "@/components/table-actions-menu";
-import { SERVICE_COVERAGE } from "@/data";
+import { TablePagination } from "@/components/table-pagination";
+import { Dialog, DialogClose, DialogContent, DialogPanel } from "@/components/ui/dialog";
+import { SERVICE_COVERAGE, type ServiceCoverage } from "@/data";
+import { readServiceCoverage, writeServiceCoverage } from "@/lib/service-coverage-store";
 import {
   ChevronLeft,
   ChevronRight,
@@ -18,18 +22,31 @@ const COLS =
 const columns = ["Setting ID", "Airport", "Location", "Raduis", "Actions"];
 
 export function ServiceCoverageBoard() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
+  const [coverage, setCoverage] = useState<ServiceCoverage[]>(SERVICE_COVERAGE);
+  const [deleteTarget, setDeleteTarget] = useState<ServiceCoverage | null>(null);
+
+  useEffect(() => setCoverage(readServiceCoverage()), []);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return SERVICE_COVERAGE.filter(
+    return coverage.filter(
       (r) =>
         !q ||
         r.airport.toLowerCase().includes(q) ||
         r.location.toLowerCase().includes(q) ||
         r.type.toLowerCase().includes(q),
     );
-  }, [query]);
+  }, [coverage, query]);
+
+  const removeCoverage = () => {
+    if (!deleteTarget) return;
+    const nextCoverage = coverage.filter((item) => item.id !== deleteTarget.id);
+    setCoverage(nextCoverage);
+    writeServiceCoverage(nextCoverage);
+    setDeleteTarget(null);
+  };
 
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>
@@ -44,7 +61,7 @@ export function ServiceCoverageBoard() {
             className="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-[#98a2b3]"
           />
         </div>
-        <Button iconLeading={Plus}>Add Service Coverage</Button>
+        <Button iconLeading={Plus} onClick={() => router.push("/service-coverage/add")}>Add Service Coverage</Button>
       </div>
 
       {/* Table */}
@@ -68,7 +85,7 @@ export function ServiceCoverageBoard() {
               ) : (
                 rows.map((row, index) => (
                   <div
-                    key={index}
+                    key={row.id}
                     className={`grid w-full ${COLS} items-center transition duration-100 ease-linear hover:bg-[#fcfcfd] ${
                       index !== rows.length - 1 ? "border-b border-[#d5dde2]" : ""
                     }`}
@@ -83,7 +100,12 @@ export function ServiceCoverageBoard() {
                       <span className="ml-1 text-brand">KM</span>
                     </Cell>
                     <Cell>
-                      <TableActionsMenu label={row.airport} />
+                      <TableActionsMenu
+                        label={row.airport}
+                        hideView
+                        onEdit={() => router.push(`/service-coverage/${row.id}/edit`)}
+                        onDelete={() => setDeleteTarget(row)}
+                      />
                     </Cell>
                   </div>
                 ))
@@ -92,20 +114,61 @@ export function ServiceCoverageBoard() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between">
-          <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-            <ChevronLeft width={18} height={18} />
-          </button>
-          <p className="text-[15px] font-medium text-muted">
-            Page <span className="text-[#22292f]">1</span> of{" "}
-            <span className="text-[#22292f]">10</span>
-          </p>
-          <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-            <ChevronRight width={18} height={18} />
-          </button>
-        </div>
+        <TablePagination total={rows.length} itemLabel="service coverage rules" />
       </div>
+      <DeleteServiceCoverageModal
+        target={deleteTarget}
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        onDelete={removeCoverage}
+      />
     </div>
+  );
+}
+
+function DeleteServiceCoverageModal({
+  target,
+  open,
+  onOpenChange,
+  onDelete,
+}: {
+  target: ServiceCoverage | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[460px] rounded-2xl p-0" showCloseButton>
+        <DialogPanel className="p-6" scrollFade={false}>
+          <div className="grid gap-5">
+            <span className="grid size-12 place-items-center rounded-xl border border-[#d0d5dd] bg-white text-[#e11d25] shadow-[0_1px_2px_rgba(16,24,40,0.08)]">
+              <TrashIcon />
+            </span>
+            <div>
+              <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">Remove Service Coverage</h2>
+              <p className="mt-2 text-[15px] font-medium leading-6 text-[#525252]">
+                Are you sure you want to remove <span className="font-semibold">{target?.airport}</span>? This action cannot be undone.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DialogClose render={<Button color="secondary" className="h-10 text-[14px]">Cancel</Button>} />
+              <Button className="h-10 bg-[#e11d25] text-[14px] shadow-[inset_0_0_0_1px_rgba(127,29,29,0.35)] hover:brightness-95" onClick={onDelete}>Remove</Button>
+            </div>
+          </div>
+        </DialogPanel>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3 6h18M8 6V4.8C8 3.8 8.8 3 9.8 3h4.4C15.2 3 16 3.8 16 4.8V6M19 6 18.2 19.1A2 2 0 0 1 16.2 21H7.8A2 2 0 0 1 5.8 19.1L5 6M10 11v5M14 11v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }
 

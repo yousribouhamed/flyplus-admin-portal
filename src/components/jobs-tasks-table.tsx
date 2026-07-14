@@ -3,6 +3,10 @@
 import { useState, type ReactNode } from "react";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import { LiveUpdateStatus, RecentUpdateMark, recentlyUpdatedRowClass } from "@/components/live-update-status";
+import { Button } from "@/components/base/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Radio, RadioGroup } from "@/components/ui/radio-group";
+import { TablePagination } from "@/components/table-pagination";
 import { JOB_TASK_DETAIL, JOB_TASKS, type JobTask } from "@/data";
 import {
   ChevronDown,
@@ -192,18 +196,7 @@ export function JobsTasksTable() {
 
       {expandedJobId && <JobDetailPanel />}
 
-      <div className="flex items-center justify-between">
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronLeft width={18} height={18} />
-        </button>
-        <p className="text-[15px] font-medium text-muted">
-          Page <span className="text-[#22292f]">1</span> of{" "}
-          <span className="text-[#22292f]">10</span>
-        </p>
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronRight width={18} height={18} />
-        </button>
-      </div>
+      <TablePagination total={JOB_TASKS.length} itemLabel="jobs" />
     </div>
   );
 }
@@ -211,6 +204,16 @@ export function JobsTasksTable() {
 function JobDetailPanel() {
   const [isRearrangeOpen, setIsRearrangeOpen] = useState(false);
   const [rearrangeMode, setRearrangeMode] = useState<"add" | "separate">("add");
+  const [selectedTasks, setSelectedTasks] = useState<Set<string>>(() => new Set());
+
+  function toggleTask(taskKey: string) {
+    setSelectedTasks((current) => {
+      const next = new Set(current);
+      if (next.has(taskKey)) next.delete(taskKey);
+      else next.add(taskKey);
+      return next;
+    });
+  }
 
   return (
     <section className="rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-3">
@@ -239,7 +242,7 @@ function JobDetailPanel() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="relative flex items-center gap-2">
           <SecondaryButton>Extract</SecondaryButton>
           <PrimaryButton
             ariaExpanded={isRearrangeOpen}
@@ -248,14 +251,13 @@ function JobDetailPanel() {
             Re-arrange
             <ChevronDown width={16} height={16} className="text-white/80" />
           </PrimaryButton>
+          {isRearrangeOpen && (
+            <RearrangePanel
+              selectedMode={rearrangeMode}
+              onSelectMode={setRearrangeMode}
+            />
+          )}
         </div>
-
-        {isRearrangeOpen && (
-          <RearrangePanel
-            selectedMode={rearrangeMode}
-            onSelectMode={setRearrangeMode}
-          />
-        )}
       </div>
 
       <div className="divide-y divide-[#eaecf0]">
@@ -264,7 +266,12 @@ function JobDetailPanel() {
             key={`${task.taskId}-${index}`}
             className="grid grid-cols-[36px_minmax(120px,0.7fr)_minmax(220px,1.3fr)_minmax(120px,0.7fr)_minmax(120px,0.7fr)_minmax(120px,0.7fr)] items-center gap-4 py-3"
           >
-            <span className="grid size-5 place-items-center rounded-md border border-[#d0d5dd] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]" />
+            <Checkbox
+              aria-label={`Select task ${task.taskId}`}
+              checked={selectedTasks.has(`${task.taskId}-${index}`)}
+              onCheckedChange={() => toggleTask(`${task.taskId}-${index}`)}
+              className="border-[#d0d5dd] data-checked:border-[#1570ef] data-checked:bg-[#1570ef]"
+            />
             <div className="min-w-0">
               <p className="text-[12px] font-medium text-[#7f93a4]">Task ID</p>
               <p className="text-[14px] font-medium text-[#22292f]">{task.taskId}</p>
@@ -299,59 +306,49 @@ function RearrangePanel({
   onSelectMode: (mode: "add" | "separate") => void;
 }) {
   return (
-    <div className="absolute right-0 top-[calc(100%+12px)] z-20 w-full max-w-[420px] rounded-xl border border-[#eaecf0] bg-white p-4 shadow-[0_12px_24px_rgba(16,24,40,0.12)]">
-      <div className="flex flex-col gap-3">
+    <div className="absolute right-0 top-[calc(100%+8px)] z-20 w-full max-w-[420px] overflow-hidden rounded-lg border border-[#eaecf0] bg-white shadow-[0_8px_16px_rgba(16,24,40,0.1)]">
+      <RadioGroup
+        value={selectedMode}
+        onValueChange={(value) => onSelectMode(value as "add" | "separate")}
+        aria-label="Re-arrange selected tasks"
+        className="gap-1 p-2"
+      >
         <RearrangeOption
+          value="add"
           title="Add another job"
           description="Transfer selected order to another job"
-          isSelected={selectedMode === "add"}
-          onSelect={() => onSelectMode("add")}
         />
         <RearrangeOption
+          value="separate"
           title="Create a separate job"
           description="Create a separate job for this specific booking"
-          isSelected={selectedMode === "separate"}
-          onSelect={() => onSelectMode("separate")}
         />
-      </div>
+      </RadioGroup>
 
-      <button className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-lg bg-brand px-4 text-[14px] font-semibold text-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition duration-100 ease-linear hover:brightness-95">
-        Proceed
-      </button>
+      <div className="border-t border-[#eaecf0] p-3">
+        <Button className="w-full">Proceed</Button>
+      </div>
     </div>
   );
 }
 
 function RearrangeOption({
+  value,
   title,
   description,
-  isSelected,
-  onSelect,
 }: {
+  value: "add" | "separate";
   title: string;
   description: string;
-  isSelected: boolean;
-  onSelect: () => void;
 }) {
   return (
-    <button
-      className="flex w-full items-start gap-3 rounded-lg p-2 text-left transition duration-100 ease-linear hover:bg-[#f9fafb]"
-      onClick={onSelect}
-    >
-      <span
-        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border transition duration-100 ease-linear ${
-          isSelected ? "border-brand bg-brand" : "border-[#98a2b3] bg-white"
-        }`}
-      >
-        {isSelected && <span className="size-2 rounded-full bg-white" />}
-      </span>
+    <label className="flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 text-left transition duration-100 ease-linear hover:bg-[#f9fafb]">
+      <Radio value={value} className="mt-0.5" />
       <span className="min-w-0">
-        <span className="block text-[14px] font-semibold text-[#22292f]">{title}</span>
-        <span className="mt-0.5 block text-[13px] leading-5 text-[#7f93a4]">
-          {description}
-        </span>
+        <span className="block leading-5 text-[14px] font-semibold text-[#22292f]">{title}</span>
+        <span className="block leading-4 text-[13px] text-[#667085]">{description}</span>
       </span>
-    </button>
+    </label>
   );
 }
 

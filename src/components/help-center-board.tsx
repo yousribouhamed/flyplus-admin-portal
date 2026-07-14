@@ -1,10 +1,17 @@
 "use client";
 
 import { useState, type FC, type ReactNode, type SVGProps } from "react";
+import { useRouter } from "next/navigation";
 import { Tabs } from "@/components/base/tabs";
 import { Button } from "@/components/base/button";
 import { StatusBadge } from "@/components/status-badge";
 import { TableActionsMenu } from "@/components/table-actions-menu";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogPanel,
+} from "@/components/ui/dialog";
 import { HELP_CONTACTS, HELP_FAQS, HELP_POLICIES, type HelpContact } from "@/data";
 import { Book, ChevronDown, Clock, Globe, Mail, Plus, Search } from "@/icons";
 
@@ -74,7 +81,9 @@ function FilterSelect({ children }: { children: ReactNode }) {
 }
 
 export function HelpCenterBoard() {
+  const router = useRouter();
   const [selectedTab, setSelectedTab] = useState<HelpTab>("faqs");
+  const [deleteTarget, setDeleteTarget] = useState<{ type: string; label: string } | null>(null);
 
   const addLabel =
     selectedTab === "policies"
@@ -93,7 +102,17 @@ export function HelpCenterBoard() {
         {selectedTab === "faqs" && <SearchField placeholder="Search FAQs .." />}
         {selectedTab === "contact" && <span aria-hidden />}
         {selectedTab === "articles" && <span aria-hidden />}
-        <Button iconLeading={Plus}>{addLabel}</Button>
+        <Button
+          iconLeading={Plus}
+          onClick={() => {
+            if (selectedTab === "policies") router.push("/help-center/policies/add");
+            if (selectedTab === "faqs") router.push("/help-center/faqs/add");
+            if (selectedTab === "articles") router.push("/help-center/articles/add");
+            if (selectedTab === "contact") router.push("/help-center/contact/add");
+          }}
+        >
+          {addLabel}
+        </Button>
       </div>
 
       {/* Row 2: tabs (left) + filters (right) */}
@@ -123,15 +142,30 @@ export function HelpCenterBoard() {
         {helpTabDescriptions[selectedTab]}
       </p>
 
-      {selectedTab === "policies" && <PoliciesView />}
-      {selectedTab === "faqs" && <FaqsView />}
-      {selectedTab === "contact" && <ContactView />}
-      {selectedTab === "articles" && <ArticlesView />}
+      {selectedTab === "policies" && (
+        <PoliciesView onDelete={(label) => setDeleteTarget({ type: "Policy", label })} />
+      )}
+      {selectedTab === "faqs" && (
+        <FaqsView onDelete={(label) => setDeleteTarget({ type: "FAQ", label })} />
+      )}
+      {selectedTab === "contact" && (
+        <ContactView onDelete={(label) => setDeleteTarget({ type: "Contact & Support", label })} />
+      )}
+      {selectedTab === "articles" && (
+        <ArticlesView onDelete={(label) => setDeleteTarget({ type: "Article", label })} />
+      )}
+      <DeleteHelpItemModal
+        target={deleteTarget}
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }
 
-function PoliciesView() {
+function PoliciesView({ onDelete }: { onDelete: (label: string) => void }) {
   return (
     <>
       <div className="flex flex-col gap-3">
@@ -149,7 +183,7 @@ function PoliciesView() {
                   {policy.version}
                 </span>
               </div>
-              <TableActionsMenu label={policy.title} />
+              <TableActionsMenu label={policy.title} onDelete={() => onDelete(policy.title)} />
             </div>
 
             <p className="mt-3 text-[14px] font-medium text-[#667085]">{policy.description}</p>
@@ -169,7 +203,7 @@ function PoliciesView() {
   );
 }
 
-function FaqsView() {
+function FaqsView({ onDelete }: { onDelete: (label: string) => void }) {
   const [expandedQuestion, setExpandedQuestion] = useState(HELP_FAQS[0]?.question ?? "");
 
   return (
@@ -183,6 +217,7 @@ function FaqsView() {
             onToggleExpanded={() =>
               setExpandedQuestion((current) => (current === faq.question ? "" : faq.question))
             }
+            onDelete={() => onDelete(faq.question)}
           />
         ))}
       </div>
@@ -194,10 +229,12 @@ function FaqCard({
   faq,
   isExpanded,
   onToggleExpanded,
+  onDelete,
 }: {
   faq: (typeof HELP_FAQS)[number];
   isExpanded: boolean;
   onToggleExpanded: () => void;
+  onDelete: () => void;
 }) {
   return (
     <article className="relative rounded-xl border border-[#eaecf0] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
@@ -208,7 +245,7 @@ function FaqCard({
         </h2>
 
         <div className="flex shrink-0 items-center gap-1">
-          <TableActionsMenu label={faq.question} />
+          <TableActionsMenu label={faq.question} onDelete={onDelete} />
           <button
             aria-expanded={isExpanded}
             aria-label={isExpanded ? "Collapse FAQ" : "Expand FAQ"}
@@ -240,12 +277,68 @@ function FaqCard({
   );
 }
 
-function ContactView() {
+function DeleteHelpItemModal({
+  target,
+  open,
+  onOpenChange,
+}: {
+  target: { type: string; label: string } | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const type = target?.type ?? "Item";
+  const label = target?.label ?? "";
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[460px] rounded-2xl p-0" showCloseButton>
+        <DialogPanel className="p-6" scrollFade={false}>
+          <div className="grid gap-5">
+            <span className="grid size-12 place-items-center rounded-xl border border-[#d0d5dd] bg-white text-[#e11d25] shadow-[0_1px_2px_rgba(16,24,40,0.08)]">
+              <TrashIcon />
+            </span>
+
+            <div>
+              <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">Delete {type}</h2>
+              <p className="mt-2 text-[15px] font-medium leading-6 text-[#525252]">
+                Are you sure you want to delete <span className="font-semibold">“{label}”</span>? This action cannot be undone
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DialogClose render={<Button color="secondary" className="h-10 text-[14px]">Cancel</Button>} />
+              <Button
+                color="primary"
+                className="h-10 bg-[#e11d25] text-[14px] shadow-[inset_0_0_0_1px_rgba(127,29,29,0.35)] hover:brightness-95"
+                onClick={() => onOpenChange(false)}
+              >
+                Delete
+              </Button>
+            </div>
+          </div>
+        </DialogPanel>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3 6h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M8 6V4.8C8 3.8 8.8 3 9.8 3h4.4C15.2 3 16 3.8 16 4.8V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M19 6 18.2 19.1A2 2 0 0 1 16.2 21H7.8A2 2 0 0 1 5.8 19.1L5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M10 11v5M14 11v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ContactView({ onDelete }: { onDelete: (label: string) => void }) {
   return (
     <>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {HELP_CONTACTS.map((contact) => (
-          <ContactCard key={contact.title} contact={contact} />
+          <ContactCard key={contact.title} contact={contact} onDelete={() => onDelete(contact.title)} />
         ))}
       </div>
     </>
@@ -254,8 +347,10 @@ function ContactView() {
 
 function ContactCard({
   contact,
+  onDelete,
 }: {
   contact: HelpContact;
+  onDelete: () => void;
 }) {
   const Icon = contactIcon[contact.type];
 
@@ -273,13 +368,13 @@ function ContactCard({
       </div>
 
       <div className="absolute right-3 top-3">
-        <TableActionsMenu label={contact.title} />
+        <TableActionsMenu label={contact.title} onDelete={onDelete} />
       </div>
     </article>
   );
 }
 
-function ArticlesView() {
+function ArticlesView({ onDelete }: { onDelete: (label: string) => void }) {
   return (
     <div className="flex flex-col gap-3">
       {articles.map((article) => (
@@ -302,7 +397,7 @@ function ArticlesView() {
                 {article.meta} · Updated {article.updated}
               </p>
             </div>
-            <TableActionsMenu label={article.title} />
+            <TableActionsMenu label={article.title} onDelete={() => onDelete(article.title)} />
           </div>
         </article>
       ))}

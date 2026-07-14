@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Calendar, Check, ChevronDown } from "@/icons";
+import { ArrowUpRight, Calendar, Check, ChevronDown, FileText, Upload } from "@/icons";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -177,7 +177,7 @@ function RadioCard({
 /*  Stepper + summary                                                          */
 /* -------------------------------------------------------------------------- */
 
-const STEP_NAMES = [
+const DEFAULT_STEP_NAMES = [
   "Booking Type",
   "Baggage Service",
   "Flight Details",
@@ -186,11 +186,37 @@ const STEP_NAMES = [
   "Summary",
 ];
 
-function Stepper({ step }: { step: number }) {
+const DEPARTURE_STEP_NAMES = [
+  "Booking Type",
+  "Baggage Service",
+  "Flight Details",
+  "Location Details",
+  "Time Details",
+  "Summary",
+];
+
+const GROUP_STEP_NAMES = [
+  "Booking Type",
+  "Baggage Service",
+  "Flight & Location",
+  "Booking Details",
+  "Summary",
+];
+
+const GROUP_DEPARTURE_STEP_NAMES = [
+  "Booking Type",
+  "Baggage Service",
+  "Flight & Location",
+  "Booking Details",
+  "Time Details",
+  "Summary",
+];
+
+function Stepper({ step, stepNames }: { step: number; stepNames: string[] }) {
   return (
     <div className="rounded-lg border border-[#eaecf0] bg-white p-4">
       <div className="flex gap-1.5">
-        {STEP_NAMES.map((_, i) => (
+        {stepNames.map((_, i) => (
           <span
             key={i}
             className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
@@ -200,7 +226,7 @@ function Stepper({ step }: { step: number }) {
         ))}
       </div>
       <p className="mt-3 text-[13px] font-semibold text-brand">
-        Step {step} of {STEP_NAMES.length} · {STEP_NAMES[step - 1]}
+        Step {step} of {stepNames.length} · {stepNames[step - 1]}
       </p>
     </div>
   );
@@ -253,6 +279,7 @@ export function AddBookingBoard() {
 
   const [dropoff, setDropoff] = useState("");
   const [pickup, setPickup] = useState("");
+  const [departureTimeSlot, setDepartureTimeSlot] = useState("");
 
   const [email, setEmail] = useState("");
   const [phoneCode, setPhoneCode] = useState("+966");
@@ -260,9 +287,26 @@ export function AddBookingBoard() {
   const [name, setName] = useState("");
   const [bags, setBags] = useState("");
   const [coPassengers, setCoPassengers] = useState("");
+  const [groupName, setGroupName] = useState("");
+  const [groupRepresentative, setGroupRepresentative] = useState("");
+  const [groupEmail, setGroupEmail] = useState("");
+  const [groupPhoneCode, setGroupPhoneCode] = useState("+971");
+  const [groupPhone, setGroupPhone] = useState("");
+  const [groupBags, setGroupBags] = useState("");
+  const [groupPeople, setGroupPeople] = useState("");
 
   const needsArrival = service === "arrival" || service === "both";
   const needsDeparture = service === "departure" || service === "both";
+  const isDepartureOnly = service === "departure";
+  const isGroupBooking = bookingType === "Group";
+  const stepNames = isGroupBooking
+    ? isDepartureOnly
+      ? GROUP_DEPARTURE_STEP_NAMES
+      : GROUP_STEP_NAMES
+    : isDepartureOnly
+      ? DEPARTURE_STEP_NAMES
+      : DEFAULT_STEP_NAMES;
+  const isReviewStep = step === stepNames.length;
 
   const canContinue = useMemo(() => {
     switch (step) {
@@ -273,11 +317,28 @@ export function AddBookingBoard() {
       case 3:
         return (
           (!needsArrival || (arrivalCode.trim() !== "" && arrivalDate.trim() !== "")) &&
-          (!needsDeparture || (departureCode.trim() !== "" && departureDate.trim() !== ""))
+          (!needsDeparture || (departureCode.trim() !== "" && departureDate.trim() !== "")) &&
+          (!isGroupBooking || dropoff.trim() !== "")
         );
       case 4:
+        if (isGroupBooking) {
+          return (
+            groupName.trim() !== "" &&
+            groupRepresentative.trim() !== "" &&
+            groupEmail.trim() !== "" &&
+            groupPhone.trim() !== "" &&
+            groupBags !== "" &&
+            groupPeople !== ""
+          );
+        }
         return (!needsArrival || dropoff.trim() !== "") && (!needsDeparture || pickup.trim() !== "");
       case 5:
+        if (isGroupBooking) {
+          return isDepartureOnly ? departureTimeSlot !== "" : true;
+        }
+        if (isDepartureOnly) {
+          return departureTimeSlot !== "";
+        }
         return (
           email.trim() !== "" &&
           phone.trim() !== "" &&
@@ -288,7 +349,7 @@ export function AddBookingBoard() {
       default:
         return true;
     }
-  }, [step, bookingType, service, needsArrival, needsDeparture, arrivalCode, arrivalDate, departureCode, departureDate, dropoff, pickup, email, phone, name, bags, coPassengers]);
+  }, [step, bookingType, service, needsArrival, needsDeparture, isDepartureOnly, isGroupBooking, arrivalCode, arrivalDate, departureCode, departureDate, dropoff, pickup, departureTimeSlot, email, phone, name, bags, coPassengers, groupName, groupRepresentative, groupEmail, groupPhone, groupBags, groupPeople]);
 
   const base = 125;
   const vat = 125;
@@ -296,7 +357,7 @@ export function AddBookingBoard() {
   const total = 125;
 
   const handlePrimary = () => {
-    if (step < 6) {
+    if (step < stepNames.length) {
       setStep((s) => s + 1);
       return;
     }
@@ -346,7 +407,7 @@ export function AddBookingBoard() {
         <div>
           <h1 className="text-[18px] font-semibold text-[#101828]">Add Booking</h1>
           <p className="mt-1 text-[13px] font-medium text-[#667085]">
-            Step {step} of {STEP_NAMES.length}
+            Step {step} of {stepNames.length}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -356,19 +417,20 @@ export function AddBookingBoard() {
             <SecondaryButton onClick={() => setStep((s) => s - 1)}>Back</SecondaryButton>
           )}
           <PrimaryButton onClick={handlePrimary} disabled={!canContinue || submitting}>
-            {submitting ? "Creating…" : step === 6 ? "Review & Accept" : "Continue"}
+            {submitting ? "Creating…" : step === stepNames.length ? "Review & Accept" : "Continue"}
           </PrimaryButton>
         </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <main className="min-w-0">
-          <Stepper step={step} />
+          <Stepper step={step} stepNames={stepNames} />
           <div className="mt-4 grid gap-4">
             {step === 1 && <BookingTypeStep value={bookingType} onChange={setBookingType} />}
             {step === 2 && <BaggageServiceStep value={service} onChange={setService} />}
             {step === 3 && (
               <FlightDetailsStep
+                bookingType={bookingType}
                 needsArrival={needsArrival}
                 needsDeparture={needsDeparture}
                 arrivalCode={arrivalCode}
@@ -379,9 +441,29 @@ export function AddBookingBoard() {
                 setDepartureCode={setDepartureCode}
                 departureDate={departureDate}
                 setDepartureDate={setDepartureDate}
+                dropoff={dropoff}
+                setDropoff={setDropoff}
               />
             )}
-            {step === 4 && (
+            {step === 4 && isGroupBooking && (
+              <GroupBookingDetailsStep
+                groupName={groupName}
+                setGroupName={setGroupName}
+                representative={groupRepresentative}
+                setRepresentative={setGroupRepresentative}
+                email={groupEmail}
+                setEmail={setGroupEmail}
+                phoneCode={groupPhoneCode}
+                setPhoneCode={setGroupPhoneCode}
+                phone={groupPhone}
+                setPhone={setGroupPhone}
+                bags={groupBags}
+                setBags={setGroupBags}
+                people={groupPeople}
+                setPeople={setGroupPeople}
+              />
+            )}
+            {step === 4 && !isGroupBooking && (
               <LocationDetailsStep
                 needsArrival={needsArrival}
                 needsDeparture={needsDeparture}
@@ -391,7 +473,15 @@ export function AddBookingBoard() {
                 setPickup={setPickup}
               />
             )}
-            {step === 5 && (
+            {step === 5 && isDepartureOnly && (
+              <DepartureTimeDetailsStep
+                bookingType={bookingType}
+                service={serviceLabel.departure}
+                timeSlot={departureTimeSlot}
+                setTimeSlot={setDepartureTimeSlot}
+              />
+            )}
+            {step === 5 && !isDepartureOnly && !isGroupBooking && (
               <BookingDetailsStep
                 bookingType={bookingType}
                 email={email}
@@ -408,7 +498,7 @@ export function AddBookingBoard() {
                 setCoPassengers={setCoPassengers}
               />
             )}
-            {step === 6 && (
+            {isReviewStep && (
               <ReviewStep
                 base={base}
                 vat={vat}
@@ -417,17 +507,25 @@ export function AddBookingBoard() {
                 data={{
                   bookingType,
                   service: service ? serviceLabel[service] : "—",
-                  email,
-                  phone: phone ? `${phoneCode} ${phone}` : "—",
-                  name,
-                  bags,
-                  coPassengers,
+                  email: isGroupBooking ? groupEmail : email,
+                  phone: isGroupBooking
+                    ? groupPhone
+                      ? `${groupPhoneCode} ${groupPhone}`
+                      : "—"
+                    : phone
+                      ? `${phoneCode} ${phone}`
+                      : "—",
+                  name: isGroupBooking ? groupName : name,
+                  bags: isGroupBooking ? groupBags : bags,
+                  coPassengers: isGroupBooking ? groupPeople : coPassengers,
+                  groupRepresentative,
                   arrivalCode,
                   arrivalDate,
                   departureCode,
                   departureDate,
                   dropoff,
                   pickup,
+                  departureTimeSlot,
                   needsArrival,
                   needsDeparture,
                 }}
@@ -436,25 +534,30 @@ export function AddBookingBoard() {
           </div>
         </main>
 
-        {/* Live summary */}
-        <aside className="h-fit rounded-lg border border-[#eaecf0] bg-white p-4">
-          <h2 className="text-[15px] font-semibold text-[#22292f]">Booking summary</h2>
-          <div className="mt-4 grid gap-2.5">
-            <SummaryRow label="Booking type" value={bookingType} />
-            <SummaryRow label="Baggage service" value={service ? serviceLabel[service] : ""} />
-            {needsArrival && <SummaryRow label="Arrival flight" value={arrivalCode} />}
-            {needsDeparture && <SummaryRow label="Departure flight" value={departureCode} />}
-            <SummaryRow label="Name" value={name} />
-            <SummaryRow label="Bags" value={bags} />
-          </div>
-          <div className="mt-4 rounded-lg border border-[#eaecf0] bg-[#f9fafb] p-3">
-            <p className="text-[12px] font-semibold text-[#344054]">What's next</p>
-            <p className="mt-1 text-[12px] font-medium leading-5 text-[#667085]">
-              {step < 6
-                ? "Complete each step — required fields must be filled before you can continue."
-                : "Review the summary and charges, then accept to create the booking."}
-            </p>
-          </div>
+        <aside className="grid h-fit gap-4">
+          {/* Live summary */}
+          <section className="rounded-lg border border-[#eaecf0] bg-white p-4">
+            <h2 className="text-[15px] font-semibold text-[#22292f]">Booking summary</h2>
+            <div className="mt-4 grid gap-2.5">
+              <SummaryRow label="Booking type" value={bookingType} />
+              <SummaryRow label="Baggage service" value={service ? serviceLabel[service] : ""} />
+              {needsArrival && <SummaryRow label="Arrival flight" value={arrivalCode} />}
+              {needsDeparture && <SummaryRow label="Departure flight" value={departureCode} />}
+              {isDepartureOnly && <SummaryRow label="Time slot" value={departureTimeSlot} />}
+              <SummaryRow label="Name" value={isGroupBooking ? groupName : name} />
+              <SummaryRow label="Bags" value={isGroupBooking ? groupBags : bags} />
+            </div>
+            <div className="mt-4 rounded-lg border border-[#eaecf0] bg-[#f9fafb] p-3">
+              <p className="text-[12px] font-semibold text-[#344054]">What's next</p>
+              <p className="mt-1 text-[12px] font-medium leading-5 text-[#667085]">
+                {step < stepNames.length
+                  ? "Complete each step — required fields must be filled before you can continue."
+                  : "Review the summary and charges, then accept to create the booking."}
+              </p>
+            </div>
+          </section>
+
+          {isGroupBooking && step === 4 && <GroupManifestGuidanceCard />}
         </aside>
       </div>
 
@@ -525,6 +628,7 @@ function BaggageServiceStep({ value, onChange }: { value: BaggageService | ""; o
 }
 
 function FlightDetailsStep({
+  bookingType,
   needsArrival,
   needsDeparture,
   arrivalCode,
@@ -535,7 +639,10 @@ function FlightDetailsStep({
   setDepartureCode,
   departureDate,
   setDepartureDate,
+  dropoff,
+  setDropoff,
 }: {
+  bookingType: BookingType;
   needsArrival: boolean;
   needsDeparture: boolean;
   arrivalCode: string;
@@ -546,6 +653,8 @@ function FlightDetailsStep({
   setDepartureCode: (v: string) => void;
   departureDate: string;
   setDepartureDate: (v: string) => void;
+  dropoff: string;
+  setDropoff: (v: string) => void;
 }) {
   return (
     <Section title="Flight Details" description="Enter the flight information for the selected service.">
@@ -569,6 +678,9 @@ function FlightDetailsStep({
               <DateInput value={departureDate} onChange={setDepartureDate} />
             </FieldControl>
           </div>
+        )}
+        {bookingType === "Group" && (
+          <LocationField label="Drop-off location (Hotel/Address)" value={dropoff} onChange={setDropoff} />
         )}
       </div>
     </Section>
@@ -606,6 +718,212 @@ function LocationDetailsStep({
       <div className="grid gap-5 sm:grid-cols-2">
         {needsArrival && <LocationField label="Drop-off location (Hotel/Address)" value={dropoff} onChange={setDropoff} />}
         {needsDeparture && <LocationField label="Pickup location (Hotel/Address)" value={pickup} onChange={setPickup} />}
+      </div>
+    </Section>
+  );
+}
+
+function DepartureTimeDetailsStep({
+  bookingType,
+  service,
+  timeSlot,
+  setTimeSlot,
+}: {
+  bookingType: BookingType;
+  service: string;
+  timeSlot: string;
+  setTimeSlot: (v: string) => void;
+}) {
+  const timeSlots = [
+    "08:00 AM - 10:00 AM",
+    "10:00 AM - 12:00 PM",
+    "12:00 PM - 02:00 PM",
+    "02:00 PM - 04:00 PM",
+    "04:00 PM - 06:00 PM",
+  ];
+
+  return (
+    <div className="grid gap-4">
+      <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
+        <div className="grid gap-x-10 gap-y-4 sm:grid-cols-[max-content_max-content]">
+          <div>
+            <p className="text-[13px] font-semibold text-[#8aa0b2]">Booking Type</p>
+            <p className="mt-1 text-[14px] font-semibold text-[#22292f]">{bookingType}</p>
+          </div>
+          <div>
+            <p className="text-[13px] font-semibold text-[#8aa0b2]">Baggage Service</p>
+            <p className="mt-1 text-[14px] font-semibold text-[#22292f]">{service}</p>
+          </div>
+        </div>
+      </section>
+
+      <Section title="Time Details">
+        <FieldControl label="Time Slot" required className="max-w-[420px]">
+          <div className="relative">
+            <select
+              value={timeSlot}
+              onChange={(e) => setTimeSlot(e.target.value)}
+              className={`h-10 w-full appearance-none rounded-lg bg-white pl-3 pr-10 text-[14px] font-medium outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus:ring-2 focus:ring-brand ${timeSlot ? "text-[#22292f]" : "text-[#98a2b3]"}`}
+            >
+              <option value="" disabled>
+                Select time slot
+              </option>
+              {timeSlots.map((slot) => (
+                <option key={slot} value={slot} className="text-[#22292f]">
+                  {slot}
+                </option>
+              ))}
+            </select>
+            <ChevronDown width={16} height={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
+          </div>
+        </FieldControl>
+      </Section>
+    </div>
+  );
+}
+
+function UploadBox({ title, description }: { title: string; description: string }) {
+  return (
+    <button
+      type="button"
+      className="flex min-h-[140px] w-full flex-col items-center justify-center rounded-xl border border-dashed border-[#d0d5dd] bg-[#fcfcfd] p-5 text-center transition duration-100 ease-linear hover:border-brand hover:bg-[#f5f9ff]"
+    >
+      <span className="grid size-11 place-items-center rounded-full border border-[#d0d5dd] bg-white text-[#667085]">
+        <Upload width={18} height={18} />
+      </span>
+      <span className="mt-4 text-[14px] font-semibold text-[#22292f]">{title}</span>
+      <span className="mt-1 text-[13px] font-medium text-[#667085]">{description}</span>
+      <span className="mt-2 text-[12px] font-medium text-[#98a2b3]">CSV, Excel, PDF · Max 5 files · Up to 100MB</span>
+    </button>
+  );
+}
+
+function UploadedFileRow({ name, size }: { name: string; size: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-[#eaecf0] bg-white p-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-[#eaecf0] bg-[#f9fafb] text-[#667085]">
+          <FileText width={18} height={18} />
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-[14px] font-semibold text-[#22292f]">{name}</p>
+          <p className="mt-0.5 text-[12px] font-medium text-[#667085]">{size}</p>
+        </div>
+      </div>
+      <button type="button" className="shrink-0 rounded-md px-2 text-[20px] leading-none text-[#98a2b3] transition duration-100 ease-linear hover:bg-[#f2f4f7] hover:text-[#344054]">
+        ×
+      </button>
+    </div>
+  );
+}
+
+function GroupManifestGuidanceCard() {
+  return (
+    <section className="rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4">
+      <p className="text-[14px] font-semibold leading-6 text-[#101828]">
+        Upload a CSV, PDF or Excel file using the standard template. Each row should represent one passenger.
+      </p>
+      <p className="mt-3 text-[13px] font-medium leading-5 text-[#667085]">
+        Ensure all required fields are filled correctly, including name, passport number, flight details, and PNR for each passenger.
+      </p>
+      <button type="button" className="mt-4 text-[13px] font-semibold text-brand transition duration-100 ease-linear hover:brightness-90">
+        Download Template
+      </button>
+      <p className="mt-4 border-t border-[#eaecf0] pt-4 text-[12px] font-medium leading-5 text-[#8aa0b2]">
+        Note: If you don't have a PNR per passenger, you may enter the group PNR for each passenger.
+      </p>
+    </section>
+  );
+}
+
+function GroupBookingDetailsStep(props: {
+  groupName: string;
+  setGroupName: (v: string) => void;
+  representative: string;
+  setRepresentative: (v: string) => void;
+  email: string;
+  setEmail: (v: string) => void;
+  phoneCode: string;
+  setPhoneCode: (v: string) => void;
+  phone: string;
+  setPhone: (v: string) => void;
+  bags: string;
+  setBags: (v: string) => void;
+  people: string;
+  setPeople: (v: string) => void;
+}) {
+  return (
+    <Section title="Booking Details" description="Group representative details, baggage count, and passenger manifest.">
+      <div className="grid gap-5">
+          <div className="grid gap-5 md:grid-cols-2">
+            <FieldControl label="Group Name" required>
+              <TextInput value={props.groupName} onChange={(e) => props.setGroupName(e.target.value)} placeholder="Enter group name" />
+            </FieldControl>
+            <FieldControl label="Group Representative Name" required>
+              <TextInput value={props.representative} onChange={(e) => props.setRepresentative(e.target.value)} placeholder="Enter full name" />
+            </FieldControl>
+            <FieldControl label="Representative Email Address" required>
+              <TextInput
+                type="email"
+                value={props.email}
+                onChange={(e) => props.setEmail(e.target.value)}
+                placeholder="Enter representative email address"
+              />
+            </FieldControl>
+            <FieldControl label="Representative Phone Number" required>
+              <div className="grid gap-2 sm:grid-cols-[110px_1fr]">
+                <div className="relative">
+                  <select
+                    value={props.phoneCode}
+                    onChange={(e) => props.setPhoneCode(e.target.value)}
+                    className="h-10 w-full appearance-none rounded-lg bg-white pl-3 pr-8 text-[14px] font-semibold text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset focus:ring-2 focus:ring-brand"
+                  >
+                    <option value="+971">+971</option>
+                    <option value="+966">+966</option>
+                    <option value="+973">+973</option>
+                    <option value="+974">+974</option>
+                    <option value="+965">+965</option>
+                  </select>
+                  <ChevronDown width={14} height={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
+                </div>
+                <TextInput value={props.phone} onChange={(e) => props.setPhone(e.target.value)} placeholder="(555) 000-0000" />
+              </div>
+            </FieldControl>
+            <FieldControl label="Number of Bags" required>
+              <NumberSelect value={props.bags} onChange={props.setBags} placeholder="Select number" />
+            </FieldControl>
+            <FieldControl label="Total People in Group" required>
+              <NumberSelect value={props.people} onChange={props.setPeople} placeholder="Select number" />
+            </FieldControl>
+          </div>
+
+          <p className="text-[12px] font-medium text-[#667085]">Baggage will be delivered after flight arrival automatically.</p>
+
+          <FieldControl label="Passengers List" required>
+            <UploadBox
+              title="Upload passenger list (manifest) for this group"
+              description="Drag and drop or click to browse"
+            />
+          </FieldControl>
+
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[14px] font-semibold text-[#344054]">Supported Documents</p>
+              <span className="text-[13px] font-semibold text-[#98a2b3]">Optional</span>
+            </div>
+            <UploadBox
+              title="Upload supporting documents for this group"
+              description="Drag and drop or click to browse"
+            />
+          </div>
+
+          <div className="grid gap-2">
+            <UploadedFileRow name="document.pdf" size="516.34KB" />
+            <UploadedFileRow name="intro.zip" size="246.95KB" />
+            <UploadedFileRow name="conclusion.xlsx" size="344.6KB" />
+          </div>
+
+          <SecondaryButton className="w-fit">Remove all files</SecondaryButton>
       </div>
     </Section>
   );
@@ -688,12 +1006,14 @@ interface ReviewData {
   name: string;
   bags: string;
   coPassengers: string;
+  groupRepresentative: string;
   arrivalCode: string;
   arrivalDate: string;
   departureCode: string;
   departureDate: string;
   dropoff: string;
   pickup: string;
+  departureTimeSlot: string;
   needsArrival: boolean;
   needsDeparture: boolean;
 }
@@ -725,6 +1045,7 @@ function ReviewStep({ base, vat, discount, total, data }: { base: number; vat: n
           <ReviewGrid className="border-t border-dashed border-[#d5dde2] pt-5">
             <ReviewItem label="Departure Flight code" value={data.departureCode || "FF 51A4"} />
             <ReviewItem label="Departure Date" value={data.departureDate || "24, July 2025"} />
+            {data.departureTimeSlot && <ReviewItem label="Time Slot" value={data.departureTimeSlot} />}
             <ReviewItem
               label="Pickup location (Hotel/Address)"
               value={data.pickup || "Al Faisaliah Hotel, Olaya Street, Riyadh 12212"}

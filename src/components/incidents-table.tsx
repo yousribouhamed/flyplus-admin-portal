@@ -1,11 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Tabs } from "@/components/base/tabs";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/base/button";
 import { TableActionsMenu } from "@/components/table-actions-menu";
-import { INCIDENTS } from "@/data";
+import { TablePagination } from "@/components/table-pagination";
+import { Dialog, DialogClose, DialogContent, DialogPanel } from "@/components/ui/dialog";
+import { INCIDENTS, type Incident } from "@/data";
 import {
   Calendar,
   ChevronLeft,
@@ -50,6 +53,10 @@ function StatusTabs() {
 }
 
 export function IncidentsTable() {
+  const router = useRouter();
+  const [incidents, setIncidents] = useState(() => INCIDENTS.map((incident, sourceIndex) => ({ incident, sourceIndex })));
+  const [deleteTarget, setDeleteTarget] = useState<{ incident: Incident; sourceIndex: number } | null>(null);
+
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>
       <div>
@@ -85,11 +92,11 @@ export function IncidentsTable() {
           </div>
 
           <div className="rounded-xl">
-            {INCIDENTS.map((incident, index) => (
+            {incidents.map(({ incident, sourceIndex }, index) => (
               <div
                 key={`${incident.date}-${index}`}
                 className={`grid w-full ${COLS} items-center ${
-                  index !== INCIDENTS.length - 1 ? "border-b border-[#d5dde2]" : ""
+                  index !== incidents.length - 1 ? "border-b border-[#d5dde2]" : ""
                 }`}
               >
                 <Cell>{incident.id}</Cell>
@@ -113,7 +120,12 @@ export function IncidentsTable() {
                 <Cell>{incident.date}</Cell>
                 <Cell>{incident.severity}</Cell>
                 <Cell>
-                  <TableActionsMenu label={incident.id} />
+                  <TableActionsMenu
+                    label={`${incident.id}-${sourceIndex}`}
+                    viewHref={`/incidents/${sourceIndex}`}
+                    onEdit={() => router.push(`/incidents/${sourceIndex}/edit`)}
+                    onDelete={() => setDeleteTarget({ incident, sourceIndex })}
+                  />
                 </Cell>
               </div>
             ))}
@@ -121,20 +133,57 @@ export function IncidentsTable() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronLeft width={18} height={18} />
-        </button>
-        <p className="text-[15px] font-medium text-muted">
-          Page <span className="text-[#22292f]">1</span> of{" "}
-          <span className="text-[#22292f]">10</span>
-        </p>
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronRight width={18} height={18} />
-        </button>
-      </div>
+      <TablePagination total={incidents.length} itemLabel="incidents" />
+      <DeleteIncidentModal
+        target={deleteTarget?.incident ?? null}
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        onDelete={() => {
+          if (!deleteTarget) return;
+          setIncidents((current) => current.filter((row) => row.sourceIndex !== deleteTarget.sourceIndex));
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
+}
+
+function DeleteIncidentModal({
+  target,
+  open,
+  onOpenChange,
+  onDelete,
+}: {
+  target: Incident | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[460px] rounded-2xl p-0" showCloseButton>
+        <DialogPanel className="p-6" scrollFade={false}>
+          <div className="grid gap-5">
+            <span className="grid size-12 place-items-center rounded-xl border border-[#d0d5dd] bg-white text-[#e11d25] shadow-[0_1px_2px_rgba(16,24,40,0.08)]"><TrashIcon /></span>
+            <div>
+              <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">Delete Incident</h2>
+              <p className="mt-2 text-[15px] font-medium leading-6 text-[#525252]">Are you sure you want to delete <span className="font-semibold">{target?.type}</span>? This action cannot be undone.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DialogClose render={<Button color="secondary" className="h-10 text-[14px]">Cancel</Button>} />
+              <Button className="h-10 bg-[#e11d25] text-[14px] shadow-[inset_0_0_0_1px_rgba(127,29,29,0.35)] hover:brightness-95" onClick={onDelete}>Delete</Button>
+            </div>
+          </div>
+        </DialogPanel>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TrashIcon() {
+  return <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 6h18M8 6V4.8C8 3.8 8.8 3 9.8 3h4.4C15.2 3 16 3.8 16 4.8V6M19 6 18.2 19.1A2 2 0 0 1 16.2 21H7.8A2 2 0 0 1 5.8 19.1L5 6M10 11v5M14 11v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
 }
 
 function HeaderCell({ children }: { children: ReactNode }) {

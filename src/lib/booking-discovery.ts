@@ -32,6 +32,7 @@ export interface BookingRow {
   };
   serviceType: ServiceType;
   selectedServiceSlot: string;
+  selectedServiceSlots: string[];
   displayLocation: string;
   pickupCity: string;
   dropoffCity: string;
@@ -85,6 +86,19 @@ function getSelectedServiceSlot(booking: Booking) {
   return `${booking.service === "Arrival" ? "Pickup" : "Drop-off"} ${booking.time}`;
 }
 
+function getSelectedServiceSlots(booking: Booking, index: number) {
+  const primarySlot = getSelectedServiceSlot(booking);
+
+  // Demo multi-slot bookings mirror the grouped pickup case supported by the table.
+  if (booking.service !== "Arrival" || index % 4 !== 0) return [primarySlot];
+
+  const additionalPickupTimes = index % 8 === 0
+    ? ["06:00 PM", "08:30 PM"]
+    : ["04:30 PM"];
+
+  return [primarySlot, ...additionalPickupTimes.map((time) => `Pickup ${time}`)];
+}
+
 function getDisplayLocation(booking: Booking) {
   if (booking.service === "Door to Door") return "King Abdulaziz Intl → Jeddah Corniche";
   return booking.service === "Arrival"
@@ -117,6 +131,7 @@ export function createBookingRow(booking: Booking, index: number): BookingRow {
   const ticketNumber = `TKT-${booking.id}-${index + 4100}`;
   const customerEmail = getEmail(booking.customer);
   const bookingTimestamp = getBookingTimestamp(booking);
+  const selectedServiceSlots = getSelectedServiceSlots(booking, index);
   const row: Omit<BookingRow, "searchText"> = {
     booking,
     key: `${booking.id}-${booking.customer}-${index}`,
@@ -131,7 +146,8 @@ export function createBookingRow(booking: Booking, index: number): BookingRow {
       arrivalAirport,
     },
     serviceType,
-    selectedServiceSlot: getSelectedServiceSlot(booking),
+    selectedServiceSlot: selectedServiceSlots[0],
+    selectedServiceSlots,
     displayLocation: getDisplayLocation(booking),
     pickupCity: "Jeddah",
     dropoffCity: index % 2 === 0 ? "Riyadh" : "Jeddah",
@@ -159,6 +175,7 @@ export function createBookingRow(booking: Booking, index: number): BookingRow {
         booking.pickup,
         booking.dropoff,
         row.displayLocation,
+        ...row.selectedServiceSlots,
         row.pickupCity,
         row.dropoffCity,
         "airport",
@@ -217,4 +234,3 @@ export function isRowInDateQuickFilter(row: BookingRow, type: DateFilterType, qu
   if (quick === "last30") return diffDays <= 0 && diffDays >= -30;
   return true;
 }
-

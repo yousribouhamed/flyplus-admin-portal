@@ -1,10 +1,13 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/status-badge";
 import { Tabs } from "@/components/base/tabs";
 import { Button } from "@/components/base/button";
 import { TableActionsMenu } from "@/components/table-actions-menu";
+import { TablePagination } from "@/components/table-pagination";
+import { DeleteConfirmationModal } from "@/components/delete-confirmation-modal";
 import { DESKS, type Desk, type DeskStatus } from "@/data";
 import {
   ChevronLeft,
@@ -37,19 +40,22 @@ function DeskStatusBadge({ status }: { status: DeskStatus }) {
 }
 
 export function DesksBoard() {
+  const router = useRouter();
   const [tab, setTab] = useState<TabKey>("all");
   const [query, setQuery] = useState("");
+  const [allDesks, setAllDesks] = useState(DESKS);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   const desks = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return DESKS.filter((d) => (tab === "all" ? true : d.status === tab)).filter(
+    return allDesks.filter((d) => (tab === "all" ? true : d.status === tab)).filter(
       (d) =>
         !q ||
         d.name.toLowerCase().includes(q) ||
         d.airport.toLowerCase().includes(q) ||
         d.type.toLowerCase().includes(q),
     );
-  }, [tab, query]);
+  }, [allDesks, tab, query]);
 
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>
@@ -64,7 +70,7 @@ export function DesksBoard() {
             className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
           />
         </div>
-        <Button iconLeading={Plus}>Add Desk</Button>
+        <Button iconLeading={Plus} onClick={() => router.push("/desks/add")}>Add Desk</Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -129,7 +135,7 @@ export function DesksBoard() {
                       <DeskStatusBadge status={desk.status} />
                     </Cell>
                     <Cell>
-                      <TableActionsMenu label={desk.name} />
+                      <TableActionsMenu label={desk.name} viewHref={`/desks/${index}`} onDelete={() => setDeleteTarget(desk.name)} />
                     </Cell>
                   </div>
                 ))
@@ -138,19 +144,9 @@ export function DesksBoard() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between">
-          <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-            <ChevronLeft width={18} height={18} />
-          </button>
-          <p className="text-[15px] font-medium text-muted">
-            Page <span className="text-[#22292f]">1</span> of{" "}
-            <span className="text-[#22292f]">10</span>
-          </p>
-          <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-            <ChevronRight width={18} height={18} />
-          </button>
-        </div>
+        <TablePagination total={desks.length} itemLabel="desks" />
       </div>
+      <DeleteConfirmationModal title="Desk" label={deleteTarget ?? ""} open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }} onDelete={() => { setAllDesks((current) => current.filter((desk) => desk.name !== deleteTarget)); setDeleteTarget(null); }} />
     </div>
   );
 }

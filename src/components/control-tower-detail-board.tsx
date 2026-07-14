@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Tabs } from "@/components/base/tabs";
 import { Button } from "@/components/base/button";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
+import { TablePagination } from "@/components/table-pagination";
 import type {
   BatchStatus,
   ControlFlightDetail,
@@ -257,7 +258,7 @@ function PassengerListView({ passengers }: { passengers: FlightPassenger[] }) {
         ))}
       </TableFrame>
 
-      <Pagination />
+      <TablePagination total={rows.length} itemLabel="passengers" />
     </div>
   );
 }
@@ -363,7 +364,7 @@ function BatchesView({
         ))}
       </TableFrame>
 
-      <Pagination />
+      <TablePagination total={rows.length} itemLabel="batches" />
     </div>
   );
 }
@@ -438,22 +439,6 @@ function SearchField({
         placeholder={placeholder}
         className="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-[#98a2b3]"
       />
-    </div>
-  );
-}
-
-function Pagination() {
-  return (
-    <div className="flex items-center justify-between">
-      <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-        <ChevronLeft width={18} height={18} />
-      </button>
-      <p className="text-[15px] font-medium text-muted">
-        Page <span className="text-[#22292f]">1</span> of <span className="text-[#22292f]">10</span>
-      </p>
-      <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-        <ChevronRight width={18} height={18} />
-      </button>
     </div>
   );
 }

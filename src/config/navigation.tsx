@@ -6,6 +6,7 @@ import {
   Sparkles,
   Settings,
   Book,
+  FileText,
 } from "@/icons";
 
 export type ActiveSubItem =
@@ -25,6 +26,8 @@ export type ActiveSubItem =
   | "Desks"
   | "Vehicles"
   | "Agent Management"
+  | "Slots+"
+  | "Analytics"
   // Roles & Permissions
   | "Roles"
   | "Users"
@@ -33,7 +36,8 @@ export type ActiveSubItem =
   | "Incidents"
   // Others
   | "Help Center"
-  | "Knowledge Base";
+  | "Knowledge Base"
+  | "Cancellations";
 
 export interface SubItem {
   label: ActiveSubItem;
@@ -75,12 +79,14 @@ const configurationsGroup: NavGroup = {
   label: "Configurations",
   icon: Layers,
   items: [
-    { label: "Airport", href: "#" },
+    { label: "Airport", href: "/airport" },
     { label: "Airlines", href: "/airlines" },
     { label: "Travel Agency", href: "/travel-agency" },
     { label: "Desks", href: "/desks" },
     { label: "Vehicles", href: "/vehicles" },
     { label: "Agent Management", href: "/agent-management" },
+    { label: "Slots+", href: "/agent-management?view=slots" },
+    { label: "Analytics", href: "/analytics" },
   ],
 };
 
@@ -115,6 +121,7 @@ export const navigation: NavEntry[] = [
   { type: "section", label: "Others" },
   { type: "link", label: "Knowledge Base", icon: Book, href: "/knowledge-base" },
   { type: "link", label: "Help Center", icon: Book, href: "/help-center" },
+  { type: "link", label: "Cancellations", icon: FileText, href: "/cancellations" },
 ];
 
 export interface Crumb {

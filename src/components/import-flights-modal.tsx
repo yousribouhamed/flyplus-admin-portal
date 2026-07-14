@@ -67,14 +67,6 @@ export function ImportFlightsModal() {
         <DialogContent className={fileName ? "sm:max-w-[980px]" : "sm:max-w-[560px]"}>
           <DialogHeader className="flex-row items-center justify-between gap-4">
             <DialogTitle>Import Flights</DialogTitle>
-            <button
-              type="button"
-              aria-label="Close import flights"
-              onClick={() => handleOpenChange(false)}
-              className="grid size-8 place-items-center rounded-md text-[#344054] transition duration-100 ease-linear hover:bg-[#f2f4f7]"
-            >
-              <span className="text-[24px] leading-none">×</span>
-            </button>
           </DialogHeader>
 
           <DialogPanel>

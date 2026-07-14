@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode, type SVGProps } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/base/button";
 import { Tabs } from "@/components/base/tabs";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { CancelBookingModal } from "@/components/cancel-booking-modal";
+import { paymentMethodForId } from "@/lib/refund-rules";
 import type { Booking } from "@/data";
 import { Calendar, Car, Clock, Download, FileText, Pin } from "@/icons";
 
@@ -43,15 +45,17 @@ function isLiveBooking(booking: Booking) {
 }
 
 const bags = [
-  { id: "Bag-001", status: "Delivered", tone: "Delivered" as StatusBadgeTone },
-  { id: "Bag-002", status: "Delayed - At Checkout", tone: "Delivery Failed" as StatusBadgeTone },
-  { id: "Bag-003", status: "Awaiting Belt Pickup", tone: "Pending" as StatusBadgeTone },
-  { id: "Bag-001", status: "Delivered", tone: "Delivered" as StatusBadgeTone },
-  { id: "Bag-003", status: "Awaiting Belt Pickup", tone: "Pending" as StatusBadgeTone },
-  { id: "Bag-003", status: "Awaiting Belt Pickup", tone: "Pending" as StatusBadgeTone },
+  { key: "bag-1", id: "Bag-001", bagId: "BAG-672948", status: "Delivered", tone: "Delivered" as StatusBadgeTone },
+  { key: "bag-2", id: "Bag-002", bagId: "BAG-314826", status: "Delayed - At Checkout", tone: "Delivery Failed" as StatusBadgeTone },
+  { key: "bag-3", id: "Bag-003", bagId: "BAG-845193", status: "Awaiting Belt Pickup", tone: "Pending" as StatusBadgeTone },
+  { key: "bag-4", id: "Bag-004", bagId: "BAG-206574", status: "Delivered", tone: "Delivered" as StatusBadgeTone },
+  { key: "bag-5", id: "Bag-005", bagId: "BAG-759431", status: "Awaiting Belt Pickup", tone: "Pending" as StatusBadgeTone },
+  { key: "bag-6", id: "Bag-006", bagId: "BAG-481625", status: "Awaiting Belt Pickup", tone: "Pending" as StatusBadgeTone },
 ];
 
 const bagPhotos = ["/bag-photo-black.jpg", "/bag-photo-navy.jpg", "/bag-photo-red.jpg"];
+
+type BagPreview = (typeof bags)[number] & { photo: string };
 
 const auditRows = [
   {
@@ -69,18 +73,6 @@ const auditRows = [
     note: "Handled by operations team",
   },
 ];
-
-function LiveLocationIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <path d="M10.8315 5.17407C11.5802 5.92402 12.0007 6.9404 12.0007 8.00007C12.0007 9.05975 11.5802 10.0761 10.8315 10.8261" stroke="#D21C1C" strokeWidth="1.33333" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M12.7168 3.28857C13.9654 4.5386 14.6667 6.23313 14.6667 7.99991C14.6667 9.76669 13.9654 11.4612 12.7168 12.7112" stroke="#D21C1C" strokeWidth="1.33333" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M3.28341 12.7112C2.03482 11.4612 1.3335 9.76669 1.3335 7.99991C1.3335 6.23313 2.03482 4.5386 3.28341 3.28857" stroke="#D21C1C" strokeWidth="1.33333" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M5.16866 10.8261C4.42 10.0761 3.99951 9.05975 3.99951 8.00007C3.99951 6.9404 4.42 5.92402 5.16866 5.17407" stroke="#D21C1C" strokeWidth="1.33333" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M7.99984 9.33341C8.73622 9.33341 9.33317 8.73646 9.33317 8.00008C9.33317 7.2637 8.73622 6.66675 7.99984 6.66675C7.26346 6.66675 6.6665 7.2637 6.6665 8.00008C6.6665 8.73646 7.26346 9.33341 7.99984 9.33341Z" stroke="#D21C1C" strokeWidth="1.33333" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 function BookingRouteBadgeIcon() {
   return (
@@ -109,7 +101,12 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
   const [driverModalOpen, setDriverModalOpen] = useState(false);
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
   const [paymentHistoryModalOpen, setPaymentHistoryModalOpen] = useState(false);
+  const [pushBookingModalOpen, setPushBookingModalOpen] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [selectedBag, setSelectedBag] = useState<BagPreview | null>(null);
+  const [bagIdOverrides, setBagIdOverrides] = useState<Record<string, string>>({});
   const liveBooking = isLiveBooking(booking);
+  const alreadyCancelled = booking.status === "cancelled";
 
   return (
     <>
@@ -131,7 +128,17 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
               label="Booking details"
               connection={liveBooking ? "live" : "paused"}
             />
-            <Button color="secondary">Push Booking</Button>
+            <Button color="secondary" onClick={() => setPushBookingModalOpen(true)}>
+              Push Booking
+            </Button>
+            {!alreadyCancelled && (
+              <Button
+                className="bg-[#e11d25] shadow-[inset_0_0_0_1px_rgba(127,29,29,0.35)] hover:brightness-95"
+                onClick={() => setCancelModalOpen(true)}
+              >
+                Cancel Booking
+              </Button>
+            )}
           </div>
         </div>
 
@@ -167,11 +174,12 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
         {tab === "details" && (
           <DetailsTab
             booking={booking}
-            liveBooking={liveBooking}
             onRequestMover={() => setMoverModalOpen(true)}
             onRequestDriver={() => setDriverModalOpen(true)}
             onViewInvoice={() => setInvoiceModalOpen(true)}
             onViewPaymentHistory={() => setPaymentHistoryModalOpen(true)}
+            onBagClick={setSelectedBag}
+            bagIdOverrides={bagIdOverrides}
           />
         )}
         {tab === "booking" && <BookingTab booking={booking} />}
@@ -182,35 +190,105 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
       <RequestDriverDeliverModal open={driverModalOpen} onOpenChange={setDriverModalOpen} />
       <InvoiceModal open={invoiceModalOpen} onOpenChange={setInvoiceModalOpen} />
       <PaymentHistoryModal open={paymentHistoryModalOpen} onOpenChange={setPaymentHistoryModalOpen} />
+      <PushBookingModal open={pushBookingModalOpen} onOpenChange={setPushBookingModalOpen} />
+      <BagPreviewModal
+        bag={selectedBag}
+        onOpenChange={(open) => {
+          if (!open) setSelectedBag(null);
+        }}
+        onSave={(bagId) => {
+          if (selectedBag) {
+            setBagIdOverrides((current) => ({ ...current, [selectedBag.key]: bagId }));
+          }
+          setSelectedBag(null);
+        }}
+      />
+      <CancelBookingModal
+        open={cancelModalOpen}
+        onOpenChange={setCancelModalOpen}
+        booking={{
+          reference: booking.id,
+          bookingType: "Customer",
+          customer: booking.customer,
+          paymentMethod: paymentMethodForId(booking.id),
+          total: 2184,
+        }}
+      />
     </>
+  );
+}
+
+function PushBookingModal({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[460px] rounded-2xl p-0" showCloseButton>
+        <DialogPanel className="p-6" scrollFade={false}>
+          <div className="grid gap-5">
+            <span className="grid size-12 place-items-center rounded-xl border border-[#d0d5dd] bg-white text-brand shadow-[0_1px_2px_rgba(16,24,40,0.08)]">
+              <PushBookingIcon />
+            </span>
+
+            <div>
+              <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">Push Booking?</h2>
+              <p className="mt-2 text-[15px] font-medium leading-6 text-[#525252]">
+                Are you sure you want to push this booking to the next stage?
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DialogClose render={<Button color="secondary" className="h-10 text-[14px]">Dismiss</Button>} />
+              <Button
+                color="primary"
+                className="h-10 text-[14px] shadow-[inset_0_0_0_1px_rgba(22,119,255,0.24)]"
+                onClick={() => onOpenChange(false)}
+              >
+                Proceed
+              </Button>
+            </div>
+          </div>
+        </DialogPanel>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PushBookingIcon() {
+  return (
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 12h12.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="m13 7 5 5-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 5h4M5 19h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }
 
 function DetailsTab({
   booking,
-  liveBooking,
   onRequestMover,
   onRequestDriver,
   onViewInvoice,
   onViewPaymentHistory,
+  onBagClick,
+  bagIdOverrides,
 }: {
   booking: Booking;
-  liveBooking: boolean;
   onRequestMover: () => void;
   onRequestDriver: () => void;
   onViewInvoice: () => void;
   onViewPaymentHistory: () => void;
+  onBagClick: (bag: BagPreview) => void;
+  bagIdOverrides: Record<string, string>;
 }) {
   return (
     <div className="flex flex-col gap-4">
       <InfoCard
         title="Driver Details"
-        titleTrailing={liveBooking ? <RecentUpdateMark label="Driver assignment synced" /> : undefined}
-        action={
-          <Button color="secondary" iconLeading={LiveLocationIcon} className="h-8">
-            Live Location
-          </Button>
-        }
       >
         <FieldGrid>
           <Field label="Driver name" value={<UpdatedValue>Yousri Bouhamed</UpdatedValue>} />
@@ -257,7 +335,7 @@ function DetailsTab({
         </FieldGrid>
       </InfoCard>
 
-      <BaggageDetails />
+      <BaggageDetails onBagClick={onBagClick} bagIdOverrides={bagIdOverrides} />
       <AuditLog />
       <BagIssues onRequestMover={onRequestMover} onRequestDriver={onRequestDriver} />
       <PaymentDetails onViewInvoice={onViewInvoice} onViewPaymentHistory={onViewPaymentHistory} />
@@ -418,7 +496,13 @@ function InfoDotIcon({ className = "" }: { className?: string }) {
   );
 }
 
-function BaggageDetails() {
+function BaggageDetails({
+  onBagClick,
+  bagIdOverrides,
+}: {
+  onBagClick: (bag: BagPreview) => void;
+  bagIdOverrides: Record<string, string>;
+}) {
   return (
     <InfoCard
       title="Baggage Details"
@@ -433,9 +517,16 @@ function BaggageDetails() {
       }
     >
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {bags.map((bag, index) => (
-          <BagCard key={`${bag.id}-${index}`} {...bag} photo={bagPhotos[index % bagPhotos.length]} />
-        ))}
+        {bags.map((bag, index) => {
+          const previewBag = {
+            ...bag,
+            bagId: bagIdOverrides[bag.key] ?? bag.bagId,
+            photo: bagPhotos[index % bagPhotos.length],
+          };
+          const { key: bagKey, ...bagCardProps } = previewBag;
+
+          return <BagCard key={bagKey} {...bagCardProps} onClick={() => onBagClick(previewBag)} />;
+        })}
       </div>
     </InfoCard>
   );
@@ -446,17 +537,24 @@ function BagCard({
   status,
   tone,
   photo,
+  onClick,
 }: {
   id: string;
   status: string;
   tone: StatusBadgeTone;
   photo: string;
+  onClick: () => void;
 }) {
   return (
-    <article className="overflow-hidden rounded-lg border border-[#d5dde2] bg-white">
+    <button
+      type="button"
+      onClick={onClick}
+      className="group overflow-hidden rounded-lg border border-[#d5dde2] bg-white text-left transition duration-100 ease-linear hover:border-[#98a2b3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      aria-label={`Preview ${id}`}
+    >
       <div className="relative h-28 overflow-hidden bg-[#eef2f6]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo} alt="" className="absolute inset-0 size-full object-cover" />
+        <img src={photo} alt="" className="absolute inset-0 size-full object-cover transition duration-100 ease-linear group-hover:scale-[1.02]" />
         <div className="absolute left-2 top-2 rounded-md bg-[#207ce1] px-2 py-1 text-[11px] font-semibold text-white">
           {id}
         </div>
@@ -468,35 +566,141 @@ function BagCard({
         <span>Barcode: <strong className="text-[#22292f]">1102957392</strong></span>
         <span>Bag Weight: 15.23 KG</span>
       </div>
-    </article>
+    </button>
+  );
+}
+
+function BagPreviewModal({
+  bag,
+  onOpenChange,
+  onSave,
+}: {
+  bag: BagPreview | null;
+  onOpenChange: (open: boolean) => void;
+  onSave: (bagId: string) => void;
+}) {
+  const [bagId, setBagId] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+
+  useEffect(() => {
+    setBagId(bag?.bagId ?? "");
+    setIsEditing(false);
+  }, [bag]);
+
+  if (!bag) return null;
+
+  return (
+    <Dialog open={Boolean(bag)} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[720px]">
+        <DialogHeader>
+          <DialogTitle>Bag image preview</DialogTitle>
+          <DialogDescription>Review the bag image and update its identifier if needed.</DialogDescription>
+        </DialogHeader>
+
+        <DialogPanel className="grid gap-5">
+          <div className="overflow-hidden rounded-lg border border-[#d5dde2] bg-[#f9fafb] p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={bag.photo}
+              alt={`Preview of ${bag.id}`}
+              className="h-[min(52vh,420px)] w-full object-contain"
+            />
+          </div>
+          <div className="grid max-w-sm gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[14px] font-semibold text-[#344054]">Bag ID</span>
+              {isEditing ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBagId(bag.bagId);
+                    setIsEditing(false);
+                  }}
+                  className="text-[13px] font-semibold text-[#475467] transition duration-100 ease-linear hover:text-[#101828]"
+                >
+                  Cancel edit
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(true)}
+                  className="text-[13px] font-semibold text-brand transition duration-100 ease-linear hover:brightness-90"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+            {isEditing ? (
+              <Input
+                nativeInput
+                size="lg"
+                value={bagId}
+                onChange={(event) => setBagId(event.target.value)}
+                aria-label="Bag ID"
+                autoFocus
+              />
+            ) : (
+              <div className="flex h-11 items-center rounded-lg bg-[#f9fafb] px-3 text-[16px] font-medium text-[#22292f] ring-1 ring-[#d0d5dd] ring-inset">
+                {bagId}
+              </div>
+            )}
+          </div>
+        </DialogPanel>
+
+        <DialogFooter>
+          <DialogClose render={<Button color="secondary">Close</Button>} />
+          {isEditing && <Button onClick={() => onSave(bagId.trim() || bag.bagId)}>Save changes</Button>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function AuditLog() {
+  const columns = "grid-cols-[minmax(160px,0.85fr)_minmax(220px,1.1fr)_minmax(190px,1fr)_minmax(300px,1.4fr)]";
+
   return (
     <InfoCard title="Custody & Delivery Audit Log">
-      <div className="overflow-hidden rounded-lg border border-[#eaecf0]">
-        <div className="grid grid-cols-[1fr_1.1fr_1fr_1.4fr] bg-[#f9fafb] px-3 py-2 text-[12px] font-semibold text-[#667085]">
-          <span>Timestamp</span>
-          <span>Action</span>
-          <span>Bags</span>
-          <span>Performed By</span>
-        </div>
-        {auditRows.map((row) => (
-          <div key={row.action} className="grid grid-cols-[1fr_1.1fr_1fr_1.4fr] border-t border-[#eaecf0] px-3 py-3 text-[12px] font-medium text-[#344054]">
-            <span>{row.timestamp}</span>
-            <span>{row.action}</span>
-            <span>{row.bags}</span>
-            <span>
-              <strong className="text-[#175cd3]">{row.by}</strong>
-              <br />
-              <span className="text-[#667085]">{row.note}</span>
-            </span>
+      <div className="overflow-x-auto">
+        <div className="min-w-[860px] overflow-hidden rounded-lg border border-[#eaecf0]">
+          <div className={`grid w-full ${columns} items-center bg-[#eceff2]`}>
+            <AuditHeaderCell>Timestamp</AuditHeaderCell>
+            <AuditHeaderCell>Action</AuditHeaderCell>
+            <AuditHeaderCell>Bags</AuditHeaderCell>
+            <AuditHeaderCell>Performed By</AuditHeaderCell>
           </div>
-        ))}
+          <div>
+            {auditRows.map((row, index) => (
+              <div
+                key={`${row.timestamp}-${row.action}`}
+                className={`grid w-full ${columns} items-center transition duration-100 ease-linear hover:bg-[#fcfcfd] ${
+                  index !== auditRows.length - 1 ? "border-b border-[#d5dde2]" : ""
+                }`}
+              >
+                <AuditCell>{row.timestamp}</AuditCell>
+                <AuditCell>{row.action}</AuditCell>
+                <AuditCell>{row.bags}</AuditCell>
+                <AuditCell>
+                  <div className="grid gap-0.5">
+                    <strong className="text-[#175cd3]">{row.by}</strong>
+                    <span className="text-[#667085]">{row.note}</span>
+                  </div>
+                </AuditCell>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </InfoCard>
   );
+}
+
+function AuditHeaderCell({ children }: { children: ReactNode }) {
+  return <div className="flex h-9 min-w-0 items-center px-3 text-[13px] font-medium text-[#667085]">{children}</div>;
+}
+
+function AuditCell({ children }: { children: ReactNode }) {
+  return <div className="flex min-h-[56px] min-w-0 items-center px-3 py-3 text-[13px] font-medium text-[#344054]">{children}</div>;
 }
 
 function BagIssues({

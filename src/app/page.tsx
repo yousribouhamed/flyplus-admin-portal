@@ -1,16 +1,18 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
-  Bookmark,
+  BarChart3,
   CheckCircle2,
   ClipboardList,
   Clock3,
   CalendarIcon,
   Filter,
   Loader2,
+  Pin,
+  PinOff,
   RotateCcw,
   Search,
   UserCheck,
@@ -205,6 +207,20 @@ export default function Page() {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilters>(defaultAdvancedFilters);
   const [draftFilters, setDraftFilters] = useState<AdvancedFilters>(defaultAdvancedFilters);
+  const [insightsPinned, setInsightsPinned] = useState(true);
+  const [insightsOpen, setInsightsOpen] = useState(false);
+
+  useEffect(() => {
+    if (window.localStorage.getItem("flyplus-insights-pinned") === "false") {
+      setInsightsPinned(false);
+    }
+  }, []);
+
+  function setInsightsPinnedPersisted(pinned: boolean) {
+    setInsightsPinned(pinned);
+    window.localStorage.setItem("flyplus-insights-pinned", String(pinned));
+    if (pinned) setInsightsOpen(false);
+  }
 
   const allRows = useMemo(() => BOOKINGS.map(createBookingRow), []);
   const optionSets = useMemo(
@@ -292,21 +308,6 @@ export default function Page() {
     setDraftFilters(defaultAdvancedFilters);
   }
 
-  function saveView(view: "today" | "active" | "payments") {
-    if (view === "today") {
-      setStatusFilter("all");
-      setAdvancedFilters({ ...defaultAdvancedFilters, dateQuick: "today", dateType: "service" });
-      return;
-    }
-    if (view === "active") {
-      setStatusFilter("delivery");
-      setAdvancedFilters(defaultAdvancedFilters);
-      return;
-    }
-    setStatusFilter("pending");
-    setAdvancedFilters({ ...defaultAdvancedFilters, paymentStatuses: ["pending"] });
-  }
-
   const activeChips = getActiveFilterChips({
     searchQuery,
     statusFilter,
@@ -339,61 +340,59 @@ export default function Page() {
         </div>
       </div>
 
-      <section
-        className="mt-5 rounded-xl border border-[#eaecf0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
-        style={{ fontFamily: "var(--font-ui)" }}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-[17px] font-semibold text-[#101828]">Booking Insights</h2>
-            <p className="mt-1 text-[13px] font-medium text-[#667085]">
-              Operational summary for booking volume, status movement, and near-term service workload.
-            </p>
+      {insightsPinned && (
+        <section
+          className="mt-5 rounded-xl border border-[#eaecf0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+          style={{ fontFamily: "var(--font-ui)" }}
+        >
+          <BookingInsightsPanel
+            variant="pinned"
+            insightCards={insightCards}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            bookingCounts={bookingCounts}
+            quickStats={quickStats}
+            onViewAnalytics={() => router.push("/customer-booking/analytics")}
+            onTogglePinned={() => setInsightsPinnedPersisted(false)}
+          />
+        </section>
+      )}
+
+      {!insightsPinned && (
+        <div className="mt-3 border-t border-[#eaecf0] pt-3" style={{ fontFamily: "var(--font-ui)" }}>
+          <InsightsTabToggle
+            open={insightsOpen}
+            total={bookingCounts.all}
+            onClick={() => setInsightsOpen((current) => !current)}
+          />
+        </div>
+      )}
+
+      {!insightsPinned && (
+        <div
+          className={`grid transition-all duration-200 ease-out ${
+            insightsOpen ? "mt-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+          }`}
+        >
+          <div className="overflow-hidden">
+            <section
+              className="rounded-xl border border-[#eaecf0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+              style={{ fontFamily: "var(--font-ui)" }}
+            >
+              <BookingInsightsPanel
+                variant="expanded"
+                insightCards={insightCards}
+                statusFilter={statusFilter}
+                setStatusFilter={setStatusFilter}
+                bookingCounts={bookingCounts}
+                quickStats={quickStats}
+                onViewAnalytics={() => router.push("/customer-booking/analytics")}
+                onTogglePinned={() => setInsightsPinnedPersisted(true)}
+              />
+            </section>
           </div>
-          <Button color="secondary" onClick={() => router.push("/customer-booking/analytics")}>
-            View Analytics
-          </Button>
         </div>
-
-        <div className="mt-4 grid overflow-hidden rounded-xl border border-[#d5dde2] sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-          {insightCards.map((status) => {
-            const colors = bookingInsightColors[status];
-            const active = statusFilter === status;
-            const Icon = insightIcons[status];
-
-            return (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`min-h-[88px] border-0 border-r border-b border-[#d5dde2] p-3 text-left transition duration-100 ease-linear last:border-r-0 hover:bg-[#f8fafc] sm:[&:nth-child(2n)]:border-r-0 lg:[&:nth-child(2n)]:border-r lg:[&:nth-child(4n)]:border-r-0 xl:border-b-0 xl:[&:nth-child(2n)]:border-r xl:[&:nth-child(4n)]:border-r xl:last:border-r-0 ${
-                  active ? "bg-[#f3f4f6]" : "bg-white"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Icon size={16} strokeWidth={2} style={{ color: colors.dot }} aria-hidden="true" />
-                  <span className="text-[14px] font-semibold" style={{ color: colors.text }}>
-                    {insightLabels[status]}
-                  </span>
-                </div>
-                <p className="mt-3 text-[20px] font-semibold leading-none text-[#101828]">
-                  {bookingCounts[status]}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-4 grid gap-2.5 border-t border-[#eaecf0] pt-4 sm:grid-cols-2 xl:grid-cols-4">
-          {quickStats.map((stat) => (
-            <div key={stat.label} className="rounded-lg bg-[#f8fafc] px-3 py-2.5 ring-1 ring-[#eaecf0] ring-inset">
-              <p className="text-[12px] font-semibold text-[#667085]">{stat.label}</p>
-              <p className="mt-1 text-[18px] font-semibold leading-tight text-[#101828]">{stat.value}</p>
-              <p className="mt-1 truncate text-[12px] font-medium text-[#859bab]">{stat.detail}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      )}
 
       <div
         className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#eaecf0] pt-3"
@@ -418,35 +417,22 @@ export default function Page() {
         </Tabs>
 
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <SavedViewButton onClick={() => saveView("today")}>Today&apos;s Bookings</SavedViewButton>
-          <SavedViewButton onClick={() => saveView("active")}>Active Deliveries</SavedViewButton>
-          <SavedViewButton onClick={() => saveView("payments")}>Pending Payments</SavedViewButton>
           <Button color="secondary" iconLeading={Filter} onClick={openFilters}>
             Filters{activeAdvancedFilterCount > 0 ? ` (${activeAdvancedFilterCount})` : ""}
           </Button>
-          <Button color="secondary" iconLeading={RotateCcw} onClick={resetAllFilters}>
-            Clear Filters
-          </Button>
+          {activeChips.length > 0 && (
+            <Button color="secondary" iconLeading={RotateCcw} onClick={resetAllFilters}>
+              Clear Filters
+            </Button>
+          )}
         </div>
       </div>
 
       {activeChips.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2" style={{ fontFamily: "var(--font-ui)" }}>
-          {activeChips.map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={chip.onRemove}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#d0d5dd] bg-white px-3 text-[13px] font-semibold text-[#344054] shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition duration-100 ease-linear hover:bg-[#f9fafb]"
-            >
-              {chip.label}
-              <X size={14} aria-hidden="true" />
-            </button>
-          ))}
-        </div>
+        <AppliedFiltersSummary chips={activeChips} onClear={resetAllFilters} />
       )}
 
-      <div className="mt-6">
+      <div className="mt-4">
         <BookingsTable rows={filteredRows} onSelectedCountChange={setSelectedBookings} />
       </div>
 
@@ -466,6 +452,132 @@ export default function Page() {
         }}
       />
     </AppShell>
+  );
+}
+
+function InsightsTabToggle({
+  open,
+  total,
+  onClick,
+}: {
+  open: boolean;
+  total: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] font-semibold ring-1 ring-inset transition duration-100 ease-linear ${
+        open
+          ? "bg-[#eff8ff] text-[#175cd3] ring-[#b2ddff]"
+          : "bg-white text-[#344054] ring-[#d0d5dd] hover:bg-[#f9fafb]"
+      }`}
+    >
+      <BarChart3 size={15} className={open ? "text-[#175cd3]" : "text-[#667085]"} aria-hidden="true" />
+      Insights
+      <span
+        className={`rounded-full px-1.5 text-[11px] font-semibold ${
+          open ? "bg-[#d1e9ff] text-[#175cd3]" : "bg-[#eaecf0] text-[#475467]"
+        }`}
+      >
+        {total}
+      </span>
+      <ChevronDown
+        size={15}
+        className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
+
+function BookingInsightsPanel({
+  variant,
+  insightCards,
+  statusFilter,
+  setStatusFilter,
+  bookingCounts,
+  quickStats,
+  onViewAnalytics,
+  onTogglePinned,
+}: {
+  variant: "pinned" | "expanded";
+  insightCards: BookingStatusFilter[];
+  statusFilter: BookingStatusFilter;
+  setStatusFilter: (value: BookingStatusFilter) => void;
+  bookingCounts: Record<BookingStatusFilter, number>;
+  quickStats: Array<{ label: string; value: string; detail: string }>;
+  onViewAnalytics: () => void;
+  onTogglePinned: () => void;
+}) {
+  const pinned = variant === "pinned";
+
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[17px] font-semibold text-[#101828]">Booking Insights</h2>
+          <p className="mt-1 text-[13px] font-medium text-[#667085]">
+            Operational summary for booking volume, status movement, and near-term service workload.
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onTogglePinned}
+            title={pinned ? "Move insights into a tab to free up space" : "Pin insights to the top of the page"}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-[#475467] transition duration-100 ease-linear hover:bg-[#f2f4f7]"
+          >
+            {pinned ? <PinOff size={15} aria-hidden="true" /> : <Pin size={15} aria-hidden="true" />}
+            {pinned ? "Move to tab" : "Pin to top"}
+          </button>
+          <Button color="secondary" onClick={onViewAnalytics}>
+            View Analytics
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-4 grid overflow-hidden rounded-xl border border-[#d5dde2] sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+        {insightCards.map((status) => {
+          const colors = bookingInsightColors[status];
+          const active = statusFilter === status;
+          const Icon = insightIcons[status];
+
+          return (
+            <button
+              key={status}
+              type="button"
+              onClick={() => setStatusFilter(status)}
+              className={`min-h-[88px] border-0 border-r border-b border-[#d5dde2] p-3 text-left transition duration-100 ease-linear last:border-r-0 hover:bg-[#f8fafc] sm:[&:nth-child(2n)]:border-r-0 lg:[&:nth-child(2n)]:border-r lg:[&:nth-child(4n)]:border-r-0 xl:border-b-0 xl:[&:nth-child(2n)]:border-r xl:[&:nth-child(4n)]:border-r xl:last:border-r-0 ${
+                active ? "bg-[#f3f4f6]" : "bg-white"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Icon size={16} strokeWidth={2} style={{ color: colors.dot }} aria-hidden="true" />
+                <span className="text-[14px] font-semibold" style={{ color: colors.text }}>
+                  {insightLabels[status]}
+                </span>
+              </div>
+              <p className="mt-3 text-[20px] font-semibold leading-none text-[#101828]">
+                {bookingCounts[status]}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 grid gap-2.5 border-t border-[#eaecf0] pt-4 sm:grid-cols-2 xl:grid-cols-4">
+        {quickStats.map((stat) => (
+          <div key={stat.label} className="rounded-lg bg-[#f8fafc] px-3 py-2.5 ring-1 ring-[#eaecf0] ring-inset">
+            <p className="text-[12px] font-semibold text-[#667085]">{stat.label}</p>
+            <p className="mt-1 text-[18px] font-semibold leading-tight text-[#101828]">{stat.value}</p>
+            <p className="mt-1 truncate text-[12px] font-medium text-[#859bab]">{stat.detail}</p>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -590,16 +702,63 @@ function isRowInCustomDateRange(row: BookingRow, filters: AdvancedFilters) {
   return true;
 }
 
-function SavedViewButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+function AppliedFilterChip({ chip }: { chip: FilterChip }) {
   return (
     <button
       type="button"
-      onClick={onClick}
-      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#344054] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear hover:bg-[#f9fafb]"
+      onClick={chip.onRemove}
+      aria-label={`Remove ${chip.label} filter`}
+      title={chip.label}
+      className="inline-flex h-8 max-w-[320px] items-center gap-1.5 rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground transition duration-100 ease-linear hover:bg-muted"
     >
-      <Bookmark size={14} className="text-[#667085]" aria-hidden="true" />
-      {children}
+      <span className="truncate">{chip.label}</span>
+      <X size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
     </button>
+  );
+}
+
+function AppliedFiltersSummary({ chips, onClear }: { chips: FilterChip[]; onClear: () => void }) {
+  const visibleChips = chips.slice(0, 2);
+  const hiddenCount = chips.length - visibleChips.length;
+
+  return (
+    <div
+      className="mt-3 flex min-h-9 min-w-0 items-center gap-2 overflow-hidden"
+      style={{ fontFamily: "var(--font-ui)" }}
+    >
+      <span className="shrink-0 text-[13px] font-semibold text-muted-foreground">
+        Applied ({chips.length})
+      </span>
+      <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+        {visibleChips.map((chip) => (
+          <AppliedFilterChip key={chip.key} chip={chip} />
+        ))}
+      </div>
+      {hiddenCount > 0 && (
+        <Popover>
+          <PopoverTrigger className="h-8 shrink-0 rounded-lg border border-border bg-background px-2.5 text-[13px] font-semibold text-foreground transition duration-100 ease-linear hover:bg-muted">
+            +{hiddenCount} more
+          </PopoverTrigger>
+          <PopoverPopup align="start" sideOffset={6} className="w-[min(480px,calc(100vw-32px))]">
+            <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+              <p className="text-[14px] font-semibold text-foreground">Applied filters</p>
+              <button
+                type="button"
+                onClick={onClear}
+                className="text-[13px] font-semibold text-muted-foreground transition duration-100 ease-linear hover:text-foreground"
+              >
+                Clear all
+              </button>
+            </div>
+            <div className="mt-3 flex max-h-[248px] flex-wrap content-start gap-2 overflow-y-auto">
+              {chips.map((chip) => (
+                <AppliedFilterChip key={chip.key} chip={chip} />
+              ))}
+            </div>
+          </PopoverPopup>
+        </Popover>
+      )}
+    </div>
   );
 }
 
@@ -636,7 +795,7 @@ function AdvancedFiltersDrawer({
             Refine booking discovery by date, status, service, airline, location, and payment state.
           </DrawerDescription>
         </DrawerHeader>
-        <DrawerPanel className="space-y-3 bg-[#f8fafc] p-4">
+        <DrawerPanel className="space-y-3 bg-[#f8fafc] p-4 pb-24">
           <FilterSection title="Date" defaultOpen>
             <div className="grid gap-3">
               <div className="grid grid-cols-3 gap-2">
@@ -652,7 +811,7 @@ function AdvancedFiltersDrawer({
             </div>
           </FilterSection>
 
-          <FilterSection title="Filters" defaultOpen>
+          <FilterSection title="Filters" defaultOpen variant="plain">
             <div className="grid gap-3 sm:grid-cols-2">
               <MultiSelectDropdown
                 label="Pickup City"
@@ -720,6 +879,7 @@ function AdvancedFiltersDrawer({
               />
               <InlineButtonGroup
                 label="Booking Status"
+                className="sm:col-span-2 border-t border-[#eaecf0] pt-3"
                 values={statusTabs
                   .filter((item) => item.id !== "all")
                   .map((item) => item.id as Exclude<BookingStatusFilter, "all">)}
@@ -729,6 +889,7 @@ function AdvancedFiltersDrawer({
               />
               <InlineButtonGroup
                 label="Service Type"
+                className="sm:col-span-2"
                 values={optionSets.serviceTypes}
                 selected={filters.serviceTypes}
                 onToggle={(value) => toggleArrayFilter(setFilters, "serviceTypes", value)}
@@ -774,14 +935,21 @@ function toggleArrayFilter(
 function FilterSection({
   title,
   defaultOpen = false,
+  variant = "card",
   children,
 }: {
   title: string;
   defaultOpen?: boolean;
+  variant?: "card" | "plain";
   children: ReactNode;
 }) {
   return (
-    <details className="rounded-xl border border-[#eaecf0] bg-white p-3" open={defaultOpen}>
+    <details
+      className={
+        variant === "card" ? "rounded-xl border border-[#eaecf0] bg-white p-3" : ""
+      }
+      open={defaultOpen}
+    >
       <summary className="cursor-pointer list-none text-[14px] font-semibold text-[#101828] marker:hidden">
         {title}
       </summary>
@@ -1038,12 +1206,14 @@ function MultiSelectDropdown<T extends string>({
 
 function InlineButtonGroup<T extends string>({
   label,
+  className,
   values,
   selected,
   labels,
   onToggle,
 }: {
   label: string;
+  className?: string;
   values: T[];
   selected: T[];
   labels?: Partial<Record<T, string>>;
@@ -1052,11 +1222,11 @@ function InlineButtonGroup<T extends string>({
   const isSingleOption = values.length === 1;
 
   return (
-    <div className="grid gap-1.5">
+    <div className={`grid gap-1.5 ${className ?? ""}`}>
       <span className="text-[12px] font-semibold text-[#667085]">{label}</span>
       <div
-        className={`grid min-h-[152px] content-start items-start grid-cols-1 gap-2 ${
-          isSingleOption ? "" : "sm:grid-cols-2"
+        className={`grid content-start items-start grid-cols-1 gap-2 ${
+          isSingleOption ? "" : "sm:grid-cols-3"
         }`}
       >
         {values.map((value) => {

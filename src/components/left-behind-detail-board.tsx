@@ -4,12 +4,8 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/base/button";
 import { Tabs } from "@/components/base/tabs";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogPanel,
-} from "@/components/ui/dialog";
+import { CancelBookingModal } from "@/components/cancel-booking-modal";
+import { paymentMethodForId } from "@/lib/refund-rules";
 import type { LeftBehindRequest } from "@/data";
 
 const leftBehindDetailStatusMeta: Record<
@@ -300,115 +296,18 @@ export function LeftBehindDetailBoard({ request }: { request: LeftBehindRequest 
         {tab === "details" ? <DetailsTab request={request} /> : <BookingTab request={request} />}
       </div>
 
-      <CancelBookingModal open={cancelModalOpen} onOpenChange={setCancelModalOpen} />
+      <CancelBookingModal
+        open={cancelModalOpen}
+        onOpenChange={setCancelModalOpen}
+        booking={{
+          reference: request.bookingId,
+          bookingType: "Left Behind",
+          customer: request.customer,
+          paymentMethod: paymentMethodForId(request.bookingId),
+          total: 2184,
+        }}
+      />
     </>
   );
 }
 
-function CancelBookingModal({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [reason, setReason] = useState("Customer is not responding");
-  const cancellationReasons = [
-    "Customer is not responding",
-    "Customer already picked up the bags",
-    "Bag(s) doesn't belong to the customer",
-    "Customer wants the booking to be delivered later today",
-    "Wrong address",
-    "Other reason",
-  ];
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[460px] translate-y-[8vh] rounded-2xl p-0" showCloseButton>
-        <DialogPanel className="p-6" scrollFade={false}>
-          <div className="grid gap-5">
-            <span className="grid size-12 place-items-center rounded-xl border border-[#d0d5dd] bg-white text-[#e11d25] shadow-[0_1px_2px_rgba(16,24,40,0.08)]">
-              <TrashIcon />
-            </span>
-
-            <div>
-              <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">Cancel Booking?</h2>
-              <p className="mt-2 text-[15px] font-medium leading-6 text-[#525252]">
-                Are you sure you want to cancel this booking? This action cannot be undone.
-              </p>
-            </div>
-
-            <fieldset className="grid gap-2.5">
-              <div>
-                <legend className="text-[14px] font-semibold text-[#344054]">
-                  Reason for canceling
-                </legend>
-                <p className="mt-0.5 text-[12px] font-medium text-[#667085]">
-                  Select the closest reason for audit history.
-                </p>
-              </div>
-              <div className="grid gap-2">
-                {cancellationReasons.map((item) => (
-                  <label
-                    key={item}
-                    className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[13px] font-semibold transition duration-100 ease-linear ${
-                      reason === item
-                        ? "border-[#fecaca] bg-[#fef2f2] text-[#991b1b]"
-                        : "border-[#eaecf0] bg-white text-[#344054] hover:bg-[#f9fafb]"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="cancel-reason"
-                      checked={reason === item}
-                      onChange={() => setReason(item)}
-                      className="sr-only"
-                    />
-                    <span
-                      className={`grid size-4 shrink-0 place-items-center rounded-full border ${
-                        reason === item ? "border-[#e11d25] bg-[#e11d25]" : "border-[#98a2b3] bg-white"
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {reason === item && <span className="size-1.5 rounded-full bg-white" />}
-                    </span>
-                    <span>{item}</span>
-                  </label>
-                ))}
-              </div>
-              {reason === "Other reason" && (
-                <textarea
-                  aria-label="Other cancellation reason"
-                  placeholder="Write the other reason"
-                  className="mt-1 min-h-[84px] resize-none rounded-lg bg-white px-3 py-2 text-[13px] font-medium text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear placeholder:text-[#98a2b3] focus:ring-2 focus:ring-[#e11d25]"
-                />
-              )}
-            </fieldset>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <DialogClose render={<Button color="secondary" className="h-10 text-[14px]">Cancel</Button>} />
-              <Button
-                color="primary"
-                className="h-10 bg-[#e11d25] text-[14px] shadow-[inset_0_0_0_1px_rgba(127,29,29,0.35)] hover:brightness-95"
-                onClick={() => onOpenChange(false)}
-              >
-                Yes, Cancel
-              </Button>
-            </div>
-          </div>
-        </DialogPanel>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M3 6h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M8 6V4.8C8 3.8 8.8 3 9.8 3h4.4C15.2 3 16 3.8 16 4.8V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M19 6 18.2 19.1A2 2 0 0 1 16.2 21H7.8A2 2 0 0 1 5.8 19.1L5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M10 11v5M14 11v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}

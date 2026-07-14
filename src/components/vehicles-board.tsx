@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/status-badge";
 import { Tabs } from "@/components/base/tabs";
 import { Button } from "@/components/base/button";
 import { TableActionsMenu } from "@/components/table-actions-menu";
+import { TablePagination } from "@/components/table-pagination";
 import { VEHICLES, type VehicleStatus } from "@/data";
 import {
   ChevronLeft,
@@ -30,6 +32,7 @@ function VehicleStatusBadge({ status }: { status: VehicleStatus }) {
 }
 
 export function VehiclesBoard() {
+  const router = useRouter();
   const [tab, setTab] = useState<TabKey>("all");
   const [query, setQuery] = useState("");
 
@@ -58,7 +61,9 @@ export function VehiclesBoard() {
             className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
           />
         </div>
-        <Button iconLeading={Plus}>Add Vehicle</Button>
+        <Button iconLeading={Plus} onClick={() => router.push("/vehicles/add")}>
+          Add Vehicle
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -121,7 +126,11 @@ export function VehiclesBoard() {
                       <VehicleStatusBadge status={vehicle.status} />
                     </Cell>
                     <Cell>
-                      <TableActionsMenu label={vehicle.plate} />
+                      <TableActionsMenu
+                        label={vehicle.plate}
+                        viewHref={`/vehicles/${encodeURIComponent(vehicle.plate)}`}
+                        onEdit={() => router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}/edit`)}
+                      />
                     </Cell>
                   </div>
                 ))
@@ -130,18 +139,7 @@ export function VehiclesBoard() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between">
-          <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-            <ChevronLeft width={18} height={18} />
-          </button>
-          <p className="text-[15px] font-medium text-muted">
-            Page <span className="text-[#22292f]">1</span> of{" "}
-            <span className="text-[#22292f]">10</span>
-          </p>
-          <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-            <ChevronRight width={18} height={18} />
-          </button>
-        </div>
+        <TablePagination total={vehicles.length} itemLabel="vehicles" />
       </div>
     </div>
   );

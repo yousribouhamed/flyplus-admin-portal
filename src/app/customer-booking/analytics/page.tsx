@@ -1,5 +1,5 @@
 import { AppShell } from "@/components/app-shell";
-import { BookingAnalyticsBoard } from "@/components/booking-analytics-board";
+import { CustomerBookingAnalyticsBoard } from "@/components/customer-booking-analytics-board";
 
 export default function BookingAnalyticsPage() {
   return (
@@ -12,7 +12,7 @@ export default function BookingAnalyticsPage() {
         { label: "Booking Analytics" },
       ]}
     >
-      <BookingAnalyticsBoard />
+      <CustomerBookingAnalyticsBoard />
     </AppShell>
   );
 }

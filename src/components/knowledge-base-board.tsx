@@ -1,9 +1,19 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/base/button";
 import { Tabs } from "@/components/base/tabs";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import { TableActionsMenu } from "@/components/table-actions-menu";
+import { TablePagination } from "@/components/table-pagination";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogPanel,
+} from "@/components/ui/dialog";
+import { OTPField, OTPFieldInput } from "@/components/ui/otp-field";
 import { KNOWLEDGE_DOCUMENTS, type KnowledgeDocument } from "@/data";
 import {
   Book,
@@ -148,14 +158,6 @@ const statusTone: Record<KnowledgeDocument["status"], StatusBadgeTone> = {
   inactive: "Critical",
 };
 
-function PrimaryButton({ children }: { children: ReactNode }) {
-  return (
-    <button className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-[14px] font-semibold whitespace-nowrap text-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition duration-100 ease-linear hover:brightness-95">
-      {children}
-    </button>
-  );
-}
-
 function FilterSelect({ children }: { children: ReactNode }) {
   return (
     <button className="flex h-10 min-w-[150px] items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-[14px] font-semibold text-[#344054] shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear hover:bg-[#f9fafb]">
@@ -186,9 +188,14 @@ function KnowledgeStatusBadge({ status }: { status: KnowledgeDocument["status"] 
 }
 
 export function KnowledgeBaseBoard() {
+  const router = useRouter();
   const [selectedTab, setSelectedTab] = useState<KnowledgeTab>("documents");
   const [documentQuery, setDocumentQuery] = useState("");
   const [categoryQuery, setCategoryQuery] = useState("");
+  const [uploadVerificationOpen, setUploadVerificationOpen] = useState(false);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [deleteDocumentModalOpen, setDeleteDocumentModalOpen] = useState(false);
+  const [deleteCategoryModalOpen, setDeleteCategoryModalOpen] = useState(false);
 
   const filteredDocuments = useMemo(() => {
     const q = documentQuery.trim().toLowerCase();
@@ -210,10 +217,18 @@ export function KnowledgeBaseBoard() {
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>
       {selectedTab === "documents" && (
-        <DocumentControls query={documentQuery} setQuery={setDocumentQuery} />
+        <DocumentControls
+          query={documentQuery}
+          setQuery={setDocumentQuery}
+          onUploadDocument={() => setUploadVerificationOpen(true)}
+        />
       )}
       {selectedTab === "categories" && (
-        <CategoryControls query={categoryQuery} setQuery={setCategoryQuery} />
+        <CategoryControls
+          query={categoryQuery}
+          setQuery={setCategoryQuery}
+          onAddCategory={() => setCategoryModalOpen(true)}
+        />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -237,14 +252,36 @@ export function KnowledgeBaseBoard() {
       </div>
 
       {selectedTab === "documents" && (
-        <DocumentsView documents={filteredDocuments} />
+        <DocumentsView
+          documents={filteredDocuments}
+          onDeleteDocument={() => setDeleteDocumentModalOpen(true)}
+        />
       )}
 
       {selectedTab === "categories" && (
-        <CategoriesView categories={filteredCategories} />
+        <CategoriesView
+          categories={filteredCategories}
+          onEditCategory={() => setCategoryModalOpen(true)}
+          onDeleteCategory={() => setDeleteCategoryModalOpen(true)}
+        />
       )}
 
       {selectedTab === "activity" && <ActivityLogsView />}
+
+      <UploadDocumentVerificationModal
+        open={uploadVerificationOpen}
+        onOpenChange={setUploadVerificationOpen}
+        onVerified={() => router.push("/knowledge-base/upload")}
+      />
+      <CategoryModal open={categoryModalOpen} onOpenChange={setCategoryModalOpen} />
+      <DeleteDocumentModal
+        open={deleteDocumentModalOpen}
+        onOpenChange={setDeleteDocumentModalOpen}
+      />
+      <DeleteCategoryModal
+        open={deleteCategoryModalOpen}
+        onOpenChange={setDeleteCategoryModalOpen}
+      />
     </div>
   );
 }
@@ -252,9 +289,11 @@ export function KnowledgeBaseBoard() {
 function DocumentControls({
   query,
   setQuery,
+  onUploadDocument,
 }: {
   query: string;
   setQuery: (query: string) => void;
+  onUploadDocument: () => void;
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
@@ -269,15 +308,264 @@ function DocumentControls({
           />
         </div>
       </div>
-      <PrimaryButton>
-        <Plus width={16} height={16} />
+      <Button iconLeading={Plus} onClick={onUploadDocument}>
         Upload Document
-      </PrimaryButton>
+      </Button>
     </div>
   );
 }
 
-function DocumentsView({ documents }: { documents: KnowledgeDocument[] }) {
+function UploadDocumentVerificationModal({
+  open,
+  onOpenChange,
+  onVerified,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onVerified: () => void;
+}) {
+  const [otp, setOtp] = useState("");
+  const [secondsRemaining, setSecondsRemaining] = useState(59);
+  const canVerify = otp.length === 6;
+
+  useEffect(() => {
+    if (!open) return;
+
+    setOtp("");
+    setSecondsRemaining(59);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || secondsRemaining <= 0) return;
+
+    const timer = window.setTimeout(() => {
+      setSecondsRemaining((current) => Math.max(0, current - 1));
+    }, 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [open, secondsRemaining]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[460px] rounded-2xl p-0" showCloseButton>
+        <DialogPanel className="p-6" scrollFade={false}>
+          <div className="grid gap-5">
+            <div>
+              <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">
+                Confirm your identity
+              </h2>
+              <p className="mt-2 text-[15px] font-medium leading-6 text-[#525252]">
+                We&apos;ve sent a one-time password to mobile ending in **323 and <span className="font-semibold">wa....@gmail.com</span>.
+              </p>
+            </div>
+
+            <OTPField
+              value={otp}
+              onValueChange={setOtp}
+              length={6}
+              size="lg"
+              className="justify-between gap-2"
+              aria-label="Document upload verification code"
+            >
+              {Array.from({ length: 6 }).map((_, index) => (
+                <OTPFieldInput
+                  key={index}
+                  className="size-10 rounded-lg text-[16px] font-semibold sm:size-11"
+                />
+              ))}
+            </OTPField>
+
+            <Button
+              className="h-10 w-full text-[14px]"
+              disabled={!canVerify}
+              onClick={() => {
+                onOpenChange(false);
+                onVerified();
+              }}
+            >
+              Verify & Continue
+            </Button>
+
+            <button
+              type="button"
+              disabled={secondsRemaining > 0}
+              className="w-fit text-[14px] font-medium text-[#667085] underline underline-offset-2 transition duration-100 ease-linear hover:text-[#344054] disabled:cursor-not-allowed disabled:text-[#98a2b3]"
+              onClick={() => setSecondsRemaining(59)}
+            >
+              {secondsRemaining > 0
+                ? `Resend OTP in ${secondsRemaining} (s)`
+                : "Resend OTP"}
+            </button>
+          </div>
+        </DialogPanel>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CategoryModal({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [categoryName, setCategoryName] = useState("");
+  const [colorLabel, setColorLabel] = useState("#3b82f6");
+
+  useEffect(() => {
+    if (!open) return;
+
+    setCategoryName("");
+    setColorLabel("#3b82f6");
+  }, [open]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[460px] rounded-2xl p-0" showCloseButton>
+        <DialogPanel className="p-6" scrollFade={false}>
+          <div className="grid gap-5">
+            <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">Add Category</h2>
+
+            <div className="grid gap-5">
+              <label className="grid gap-2">
+                <span className="text-[14px] font-semibold text-[#667085]">
+                  Category Name<span className="text-[#d92d20]">*</span>
+                </span>
+                <input
+                  value={categoryName}
+                  onChange={(event) => setCategoryName(event.target.value)}
+                  placeholder="eg, Policies"
+                  className="h-10 rounded-lg bg-white px-3 text-[14px] font-medium text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear placeholder:text-[#98a2b3] focus:ring-2 focus:ring-brand"
+                />
+              </label>
+
+              <label className="grid gap-2">
+                <span className="text-[14px] font-semibold text-[#667085]">
+                  Color Label<span className="text-[#d92d20]">*</span>
+                </span>
+                <div className="flex h-10 items-center gap-3 rounded-lg bg-white px-3 shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus-within:ring-2 focus-within:ring-brand">
+                  <span
+                    className="h-7 w-14 shrink-0 rounded-md"
+                    style={{ backgroundColor: colorLabel }}
+                    aria-hidden="true"
+                  />
+                  <input
+                    value={colorLabel}
+                    onChange={(event) => setColorLabel(event.target.value)}
+                    aria-label="Color label"
+                    className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold text-[#101828] outline-none"
+                  />
+                </div>
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DialogClose render={<Button color="secondary" className="h-10 text-[14px]">Cancel</Button>} />
+              <Button className="h-10 text-[14px]" onClick={() => onOpenChange(false)}>Add Category</Button>
+            </div>
+          </div>
+        </DialogPanel>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DeleteDocumentModal({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[460px] rounded-2xl p-0" showCloseButton>
+        <DialogPanel className="p-6" scrollFade={false}>
+          <div className="grid gap-5">
+            <span className="grid size-12 place-items-center rounded-xl border border-[#d0d5dd] bg-white text-[#e11d25] shadow-[0_1px_2px_rgba(16,24,40,0.08)]">
+              <TrashIcon />
+            </span>
+
+            <div>
+              <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">Delete Document</h2>
+              <p className="mt-2 text-[15px] font-medium leading-6 text-[#525252]">
+                Are you sure you want to delete this document? This action cannot be undone
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DialogClose render={<Button color="secondary" className="h-10 text-[14px]">Cancel</Button>} />
+              <Button
+                className="h-10 bg-[#e11d25] text-[14px] shadow-[inset_0_0_0_1px_rgba(127,29,29,0.35)] hover:brightness-95"
+                onClick={() => onOpenChange(false)}
+              >
+                Delete
+              </Button>
+            </div>
+          </div>
+        </DialogPanel>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DeleteCategoryModal({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[460px] rounded-2xl p-0" showCloseButton>
+        <DialogPanel className="p-6" scrollFade={false}>
+          <div className="grid gap-5">
+            <span className="grid size-12 place-items-center rounded-xl border border-[#d0d5dd] bg-white text-[#e11d25] shadow-[0_1px_2px_rgba(16,24,40,0.08)]">
+              <TrashIcon />
+            </span>
+
+            <div>
+              <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">Delete Category</h2>
+              <p className="mt-2 text-[15px] font-medium leading-6 text-[#525252]">
+                Are you sure you want to delete this category? This action cannot be undone
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DialogClose render={<Button color="secondary" className="h-10 text-[14px]">Cancel</Button>} />
+              <Button
+                className="h-10 bg-[#e11d25] text-[14px] shadow-[inset_0_0_0_1px_rgba(127,29,29,0.35)] hover:brightness-95"
+                onClick={() => onOpenChange(false)}
+              >
+                Delete
+              </Button>
+            </div>
+          </div>
+        </DialogPanel>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3 6h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M8 6V4.8C8 3.8 8.8 3 9.8 3h4.4C15.2 3 16 3.8 16 4.8V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M19 6 18.2 19.1A2 2 0 0 1 16.2 21H7.8A2 2 0 0 1 5.8 19.1L5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M10 11v5M14 11v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function DocumentsView({
+  documents,
+  onDeleteDocument,
+}: {
+  documents: KnowledgeDocument[];
+  onDeleteDocument: () => void;
+}) {
   return (
     <>
       <div className="overflow-x-auto">
@@ -297,13 +585,16 @@ function DocumentsView({ documents }: { documents: KnowledgeDocument[] }) {
                 No documents match your search.
               </div>
             ) : (
-              documents.map((document, index) => (
-              <div
-                key={`${document.title}-${document.category}-${index}`}
-                className={`grid w-full ${COLS} items-center ${
-                  index !== documents.length - 1 ? "border-b border-[#d5dde2]" : ""
-                }`}
-              >
+              documents.map((document, index) => {
+                const documentIndex = KNOWLEDGE_DOCUMENTS.indexOf(document);
+
+                return (
+                <div
+                  key={`${document.title}-${document.category}-${index}`}
+                  className={`grid w-full ${COLS} items-center ${
+                    index !== documents.length - 1 ? "border-b border-[#d5dde2]" : ""
+                  }`}
+                >
                 <Cell>
                   <div className="min-w-0">
                     <p className="truncate text-[14px] font-semibold text-[#22292f]">
@@ -333,27 +624,21 @@ function DocumentsView({ documents }: { documents: KnowledgeDocument[] }) {
                   <KnowledgeStatusBadge status={document.status} />
                 </Cell>
                 <Cell>
-                  <TableActionsMenu label={document.title} />
+                  <TableActionsMenu
+                    label={document.title}
+                    viewHref={`/knowledge-base/documents/${documentIndex}`}
+                    onDelete={onDeleteDocument}
+                  />
                 </Cell>
               </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronLeft width={18} height={18} />
-        </button>
-        <p className="text-[15px] font-medium text-muted">
-          Page <span className="text-[#22292f]">1</span> of{" "}
-          <span className="text-[#22292f]">10</span>
-        </p>
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronRight width={18} height={18} />
-        </button>
-      </div>
+      <TablePagination total={documents.length} itemLabel="documents" />
     </>
   );
 }
@@ -361,9 +646,11 @@ function DocumentsView({ documents }: { documents: KnowledgeDocument[] }) {
 function CategoryControls({
   query,
   setQuery,
+  onAddCategory,
 }: {
   query: string;
   setQuery: (query: string) => void;
+  onAddCategory: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -376,15 +663,22 @@ function CategoryControls({
           className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
         />
       </div>
-      <PrimaryButton>
-        <Plus width={16} height={16} />
+      <Button iconLeading={Plus} onClick={onAddCategory}>
         Add Category
-      </PrimaryButton>
+      </Button>
     </div>
   );
 }
 
-function CategoriesView({ categories }: { categories: typeof knowledgeCategories }) {
+function CategoriesView({
+  categories,
+  onEditCategory,
+  onDeleteCategory,
+}: {
+  categories: typeof knowledgeCategories;
+  onEditCategory: () => void;
+  onDeleteCategory: () => void;
+}) {
   return (
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -415,7 +709,11 @@ function CategoriesView({ categories }: { categories: typeof knowledgeCategories
                 </p>
               </div>
 
-              <TableActionsMenu label={category.name} />
+              <TableActionsMenu
+                label={category.name}
+                onEdit={onEditCategory}
+                onDelete={onDeleteCategory}
+              />
             </article>
           ))
         )}
@@ -482,18 +780,7 @@ function ActivityLogsView() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronLeft width={18} height={18} />
-        </button>
-        <p className="text-[15px] font-medium text-muted">
-          Page <span className="text-[#22292f]">1</span> of{" "}
-          <span className="text-[#22292f]">10</span>
-        </p>
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronRight width={18} height={18} />
-        </button>
-      </div>
+      <TablePagination total={activityLogs.length} itemLabel="activity logs" />
     </>
   );
 }

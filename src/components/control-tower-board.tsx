@@ -8,6 +8,7 @@ import { Button } from "@/components/base/button";
 import { CreateFlightModal } from "@/components/create-flight-modal";
 import { ImportFlightsModal } from "@/components/import-flights-modal";
 import { TableActionsMenu } from "@/components/table-actions-menu";
+import { TablePagination } from "@/components/table-pagination";
 import { Drawer, DrawerClose, DrawerPopup } from "@/components/ui/drawer";
 import {
   CONTROL_FLIGHTS,
@@ -314,19 +315,7 @@ export function ControlTowerFlightsTable() {
         </div>
       </div>
 
-      {/* Pagination */}
-      <div className="flex items-center justify-between">
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronLeft width={18} height={18} />
-        </button>
-        <p className="text-[15px] font-medium text-muted">
-          Page <span className="text-[#22292f]">1</span> of{" "}
-          <span className="text-[#22292f]">10</span>
-        </p>
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronRight width={18} height={18} />
-        </button>
-      </div>
+      <TablePagination total={CONTROL_FLIGHTS.length} itemLabel="flights" />
     </>
   );
 }

@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/status-badge";
 import { Tabs } from "@/components/base/tabs";
 import { Button } from "@/components/base/button";
 import { TableActionsMenu } from "@/components/table-actions-menu";
+import { DeleteConfirmationModal } from "@/components/delete-confirmation-modal";
 import { USERS, type UserStatus } from "@/data";
+import { TablePagination } from "@/components/table-pagination";
 import {
   ChevronDown,
   ChevronLeft,
@@ -30,12 +33,15 @@ function UserStatusBadge({ status }: { status: UserStatus }) {
 }
 
 export function UsersBoard() {
+  const router = useRouter();
   const [tab, setTab] = useState<TabKey>("all");
   const [query, setQuery] = useState("");
+  const [allUsers, setAllUsers] = useState(USERS);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   const users = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return USERS.filter((u) => (tab === "all" ? true : u.status === tab)).filter(
+    return allUsers.filter((u) => (tab === "all" ? true : u.status === tab)).filter(
       (u) =>
         !q ||
         u.name.toLowerCase().includes(q) ||
@@ -43,7 +49,7 @@ export function UsersBoard() {
         u.nationality.toLowerCase().includes(q) ||
         u.role.toLowerCase().includes(q),
     );
-  }, [tab, query]);
+  }, [allUsers, tab, query]);
 
   return (
     <div className="flex flex-col gap-5" style={{ fontFamily: "var(--font-ui)" }}>
@@ -58,7 +64,7 @@ export function UsersBoard() {
             className="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-[#98a2b3]"
           />
         </div>
-        <Button iconLeading={Plus}>Add User</Button>
+        <Button iconLeading={Plus} onClick={() => router.push("/users/add")}>Add User</Button>
       </div>
 
       {/* Tabs + role filter */}
@@ -120,7 +126,12 @@ export function UsersBoard() {
                     </Cell>
                     <Cell>{user.role}</Cell>
                     <Cell>
-                      <TableActionsMenu label={user.name} />
+                      <TableActionsMenu
+                        label={user.name}
+                        viewHref={`/users/${encodeURIComponent(user.name)}`}
+                        onEdit={() => router.push(`/users/${encodeURIComponent(user.name)}/edit`)}
+                        onDelete={() => setDeleteTarget(user.name)}
+                      />
                     </Cell>
                   </div>
                 ))
@@ -129,19 +140,9 @@ export function UsersBoard() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between">
-          <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-            <ChevronLeft width={18} height={18} />
-          </button>
-          <p className="text-[15px] font-medium text-muted">
-            Page <span className="text-[#22292f]">1</span> of{" "}
-            <span className="text-[#22292f]">10</span>
-          </p>
-          <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-            <ChevronRight width={18} height={18} />
-          </button>
-        </div>
+        <TablePagination total={users.length} itemLabel="users" />
       </div>
+      <DeleteConfirmationModal title="User" label={deleteTarget ?? ""} open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }} onDelete={() => { setAllUsers((current) => current.filter((user) => user.name !== deleteTarget)); setDeleteTarget(null); }} />
     </div>
   );
 }

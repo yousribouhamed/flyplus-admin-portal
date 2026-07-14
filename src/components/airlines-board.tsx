@@ -1,9 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
 import { TableActionsMenu } from "@/components/table-actions-menu";
-import { ACTIVITY_LOGS, AIRLINE_LINKS } from "@/data";
+import { DeleteConfirmationModal } from "@/components/delete-confirmation-modal";
+import { Dialog, DialogClose, DialogContent, DialogPanel } from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { TablePagination } from "@/components/table-pagination";
+import { ACTIVITY_LOGS, AIRLINE_LINKS, type AirlineLink } from "@/data";
 import {
   ChevronLeft,
   ChevronRight,
@@ -24,7 +30,7 @@ const columns = [
   "Actions",
 ];
 
-function AirlinesTable() {
+function AirlinesTable({ airlines, onEdit, onDelete }: { airlines: AirlineLink[]; onEdit: (airline: AirlineLink) => void; onDelete: (airline: AirlineLink) => void }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="overflow-x-auto">
@@ -39,11 +45,11 @@ function AirlinesTable() {
           </div>
 
           <div className="rounded-xl">
-            {AIRLINE_LINKS.map((airline, index) => (
+            {airlines.map((airline, index) => (
               <div
                 key={airline.iata}
                 className={`relative grid w-full ${COLS} items-center transition duration-100 ease-linear hover:bg-[#fcfcfd] ${
-                  index !== AIRLINE_LINKS.length - 1
+                  index !== airlines.length - 1
                     ? "border-b border-[#d5dde2]"
                     : ""
                 }`}
@@ -63,7 +69,7 @@ function AirlinesTable() {
                 </Cell>
                 <Cell className="text-[#475467]">{airline.lastUpdated}</Cell>
                 <Cell>
-                  <TableActionsMenu label={airline.name} />
+                  <TableActionsMenu label={airline.name} onEdit={() => onEdit(airline)} onDelete={() => onDelete(airline)} />
                 </Cell>
               </div>
             ))}
@@ -71,18 +77,7 @@ function AirlinesTable() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronLeft width={18} height={18} />
-        </button>
-        <p className="text-[15px] font-medium text-muted">
-          Page <span className="text-[#22292f]">1</span> of{" "}
-          <span className="text-[#22292f]">10</span>
-        </p>
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronRight width={18} height={18} />
-        </button>
-      </div>
+      <TablePagination total={airlines.length} itemLabel="airlines" />
     </div>
   );
 }
@@ -120,24 +115,45 @@ function LogsPanel() {
 }
 
 export function AirlinesBoard() {
+  const [airlines, setAirlines] = useState(AIRLINE_LINKS);
+  const [query, setQuery] = useState("");
+  const router = useRouter();
+  const [formTarget, setFormTarget] = useState<AirlineLink | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AirlineLink | null>(null);
+  const filteredAirlines = useMemo(() => { const term = query.trim().toLowerCase(); return airlines.filter((airline) => !term || airline.name.toLowerCase().includes(term) || airline.iata.toLowerCase().includes(term)); }, [airlines, query]);
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex h-10 w-full max-w-[460px] items-center gap-2 rounded-lg bg-white px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset">
           <Search width={16} height={16} className="text-[#98a2b3]" />
           <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
             placeholder="Search"
             className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
           />
         </div>
 
-        <Button iconLeading={Plus}>Add Airline Link</Button>
+        <Button iconLeading={Plus} onClick={() => router.push("/airlines/add")}>Add Airline Link</Button>
       </div>
 
-      <AirlinesTable />
+      <AirlinesTable airlines={filteredAirlines} onEdit={setFormTarget} onDelete={setDeleteTarget} />
       <LogsPanel />
+      <AirlineFormModal target={formTarget} onOpenChange={(open) => { if (!open) setFormTarget(null); }} onSave={(airline) => { setAirlines((current) => current.map((item) => item.iata === formTarget?.iata ? airline : item)); setFormTarget(null); }} />
+      <DeleteConfirmationModal title="Airline Link" label={deleteTarget?.name ?? ""} open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }} onDelete={() => { setAirlines((current) => current.filter((airline) => airline.iata !== deleteTarget?.iata)); setDeleteTarget(null); }} />
     </div>
   );
+}
+
+function AirlineFormModal({ target, onOpenChange, onSave }: { target: AirlineLink | null; onOpenChange: (open: boolean) => void; onSave: (airline: AirlineLink) => void }) {
+  const [name, setName] = useState(""); const [iata, setIata] = useState(""); const [url, setUrl] = useState("");
+  const open = Boolean(target);
+  const isEdit = true;
+  useEffect(() => { if (!open) return; setName(target?.name ?? ""); setIata(target?.iata ?? ""); setUrl(target?.url ?? ""); }, [open, target]);
+  const validUrl = /^https?:\/\/.+/.test(url.trim());
+  const valid = /^[A-Za-z0-9]{2,3}$/.test(iata.trim()) && validUrl;
+  const sync = (nextOpen: boolean) => { if (!nextOpen) onOpenChange(false); };
+  return <Dialog open={open} onOpenChange={sync}><DialogContent className="max-w-[620px] rounded-2xl p-0" showCloseButton><DialogPanel className="p-6" scrollFade={false}><div className="grid gap-5"><h2 className="text-[19px] font-semibold text-[#101828]">{isEdit ? "Edit Airline Details" : "Add Airline Details"}</h2><div className="grid gap-5 sm:grid-cols-2"><Field><FieldLabel>Airline Name</FieldLabel><Input size="lg" value={name} onChange={(event) => setName(event.target.value)} placeholder="Enter airline name" /></Field><Field><FieldLabel>IATA Code<span className="text-destructive">*</span></FieldLabel><Input size="lg" value={iata} onChange={(event) => setIata(event.target.value.toUpperCase())} placeholder="Enter IATA code" maxLength={3} /></Field></div><Field><FieldLabel>Redirect URL<span className="text-destructive">*</span></FieldLabel><Input size="lg" type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" /></Field>{url && !validUrl && <p className="text-[13px] font-medium text-destructive">Enter a valid URL beginning with http:// or https://.</p>}<div className="grid gap-3 sm:grid-cols-2"><DialogClose render={<Button color="secondary" className="h-10">Dismiss</Button>} /><Button className="h-10" disabled={!valid} onClick={() => onSave({ name: name.trim() || iata.trim(), iata: iata.trim(), url: url.trim(), lastUpdated: "Just now" })}>{isEdit ? "Save Changes" : "Add"}</Button></div></div></DialogPanel></DialogContent></Dialog>;
 }
 
 function HeaderCell({ children }: { children: ReactNode }) {

@@ -6,6 +6,7 @@ import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import { Tabs } from "@/components/base/tabs";
 import { Button } from "@/components/base/button";
 import { TableActionsMenu } from "@/components/table-actions-menu";
+import { TablePagination } from "@/components/table-pagination";
 import { AGENCY_BOOKINGS, type AgencyBooking } from "@/data";
 import {
   Calendar,
@@ -128,7 +129,7 @@ export function AgencyBookingsTable() {
                 </Cell>
                 <Cell>{booking.bags}</Cell>
                 <Cell>
-                  <TableActionsMenu label={booking.name} />
+                  <TableActionsMenu label={booking.name} viewHref={`/agency-booking/${index}`} onEdit={() => router.push(`/agency-booking/${index}/edit`)} />
                 </Cell>
               </div>
             ))}
@@ -136,18 +137,7 @@ export function AgencyBookingsTable() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronLeft width={18} height={18} />
-        </button>
-        <p className="text-[15px] font-medium text-muted">
-          Page <span className="text-[#22292f]">1</span> of{" "}
-          <span className="text-[#22292f]">10</span>
-        </p>
-        <button className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] hover:bg-black/[0.03]">
-          <ChevronRight width={18} height={18} />
-        </button>
-      </div>
+      <TablePagination total={AGENCY_BOOKINGS.length} itemLabel="agency bookings" />
     </div>
   );
 }

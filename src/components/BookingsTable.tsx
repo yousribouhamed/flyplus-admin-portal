@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import { TableActionsMenu } from "@/components/table-actions-menu";
+import { TablePagination } from "@/components/table-pagination";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RecentUpdateMark, recentlyUpdatedRowClass } from "@/components/live-update-status";
 import { STATUS, type Booking } from "@/data";
 import {
@@ -14,7 +17,7 @@ import {
   type SortDirection,
   type SortKey,
 } from "@/lib/booking-discovery";
-import { ChevronLeft, ChevronRight, ChevronsUpDown } from "../icons";
+import { ChevronsUpDown } from "../icons";
 
 export type { BookingStatusFilter } from "@/lib/booking-discovery";
 
@@ -61,6 +64,7 @@ export default function BookingsTable({
   rows,
   onSelectedCountChange,
 }: BookingsTableProps) {
+  const router = useRouter();
   const [selectedRows, setSelectedRows] = useState<Set<string>>(() => new Set());
   const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>(defaultSort);
   const [page, setPage] = useState(1);
@@ -213,7 +217,7 @@ export default function BookingsTable({
                   </Cell>
                   <Cell>{row.serviceType}</Cell>
                   <Cell>
-                    <span className="line-clamp-2 leading-5">{row.selectedServiceSlot}</span>
+                    <ServiceSlotsCell slots={row.selectedServiceSlots} />
                   </Cell>
                   <Cell>
                     <span className="line-clamp-2 leading-5">{row.displayLocation}</span>
@@ -228,6 +232,7 @@ export default function BookingsTable({
                     <TableActionsMenu
                       label={b.customer}
                       viewHref={`/customer-booking/${encodeURIComponent(row.key)}`}
+                      onEdit={() => router.push(`/customer-booking/${encodeURIComponent(row.key)}/edit`)}
                     />
                   </Cell>
                 </div>
@@ -242,48 +247,65 @@ export default function BookingsTable({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-[#667085]">
-          <span>
-            Showing <span className="font-semibold text-[#344054]">{startIndex}</span>-
-            <span className="font-semibold text-[#344054]">{endIndex}</span> of{" "}
-            <span className="font-semibold text-[#344054]">{sortedRows.length}</span> bookings
-          </span>
-          <label className="flex items-center gap-2">
-            <span>Rows</span>
-            <select
-              value={pageSize}
-              onChange={(event) => setPageSize(Number(event.target.value))}
-              className="h-8 rounded-md border border-[#d0d5dd] bg-white px-2 text-[13px] font-semibold text-[#344054] outline-none"
-            >
-              {[10, 25, 50, 100].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+      <TablePagination
+        total={sortedRows.length}
+        itemLabel="bookings"
+        page={safePage}
+        pageCount={pageCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+      />
+    </div>
+  );
+}
 
-        <div className="flex items-center gap-2">
-          <PaginationButton onClick={() => setPage(1)} disabled={safePage === 1}>
-            First
-          </PaginationButton>
-          <IconPaginationButton onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={safePage === 1}>
-            <ChevronLeft width={18} height={18} />
-          </IconPaginationButton>
-          <p className="min-w-[92px] text-center text-[14px] font-medium text-[#667085]">
-            Page <span className="text-[#22292f]">{safePage}</span> of{" "}
-            <span className="text-[#22292f]">{pageCount}</span>
-          </p>
-          <IconPaginationButton onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={safePage === pageCount}>
-            <ChevronRight width={18} height={18} />
-          </IconPaginationButton>
-          <PaginationButton onClick={() => setPage(pageCount)} disabled={safePage === pageCount}>
-            Last
-          </PaginationButton>
-        </div>
-      </div>
+function ServiceSlotsCell({ slots }: { slots: string[] }) {
+  const [primarySlot, ...additionalSlots] = slots;
+
+  if (additionalSlots.length === 0) {
+    return <span className="line-clamp-2 leading-5">{primarySlot}</span>;
+  }
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <span className="truncate leading-5">{primarySlot}</span>
+      <Popover>
+        <PopoverTrigger
+          aria-label={`Show all ${slots.length} selected service slots`}
+          className="inline-flex h-6 shrink-0 items-center rounded-md border border-[#b2ccff] bg-[#eff6ff] px-2 text-[11px] font-semibold text-[#175cd3] transition duration-100 ease-linear hover:border-[#84adff] hover:bg-[#dbeafe] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1570ef]"
+        >
+          +{additionalSlots.length} slots
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          side="bottom"
+          sideOffset={6}
+          className="w-[230px] border-[#d0d5dd] bg-white shadow-lg"
+        >
+          <div className="grid gap-2">
+            <div>
+              <p className="text-[13px] font-semibold text-[#101828]">Selected service slots</p>
+              <p className="mt-0.5 text-[12px] text-[#667085]">{slots.length} pickup times assigned</p>
+            </div>
+            <div className="grid divide-y divide-[#eaecf0] rounded-md border border-[#eaecf0]">
+              {slots.map((slot, index) => (
+                <div key={`${slot}-${index}`} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <span className="text-[13px] font-medium text-[#344054]">{slot}</span>
+                  {index === 0 && (
+                    <span className="rounded-md bg-[#f2f4f7] px-1.5 py-0.5 text-[10px] font-semibold text-[#475467]">
+                      Primary
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
@@ -315,33 +337,5 @@ function Cell({ children, className = "" }: { children: ReactNode; className?: s
     <div className={`flex min-h-[52px] min-w-0 items-center px-2.5 py-2.5 text-left text-[13px] font-medium text-[#22292f] ${className}`}>
       {children}
     </div>
-  );
-}
-
-function PaginationButton({
-  children,
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      {...props}
-      className="h-9 rounded-md border border-[#e4e4e4] px-3 text-[13px] font-semibold text-[#344054] transition duration-100 ease-linear hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-45"
-    >
-      {children}
-    </button>
-  );
-}
-
-function IconPaginationButton({
-  children,
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      {...props}
-      className="grid size-9 place-items-center rounded-md border border-[#e4e4e4] text-[#22292f] transition duration-100 ease-linear hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-45"
-    >
-      {children}
-    </button>
   );
 }
