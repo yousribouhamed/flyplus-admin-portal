@@ -7,7 +7,8 @@ import { Tabs } from "@/components/base/tabs";
 import { Button } from "@/components/base/button";
 import { TableActionsMenu } from "@/components/table-actions-menu";
 import { TablePagination } from "@/components/table-pagination";
-import { TRAVEL_AGENCIES, type TravelAgencyStatus } from "@/data";
+import { DeleteConfirmationModal } from "@/components/delete-confirmation-modal";
+import { TRAVEL_AGENCIES, type AgencyType, type TravelAgency, type TravelAgencyStatus } from "@/data";
 import {
   ChevronLeft,
   ChevronRight,
@@ -17,19 +18,20 @@ import {
 } from "@/icons";
 
 const COLS =
-  "grid-cols-[minmax(190px,1.2fr)_minmax(170px,1fr)_minmax(160px,1fr)_minmax(150px,0.9fr)_minmax(130px,0.8fr)_minmax(180px,1.1fr)_minmax(90px,0.5fr)]";
+  "grid-cols-[minmax(230px,1.4fr)_minmax(220px,1.25fr)_minmax(120px,0.7fr)_minmax(170px,0.95fr)_minmax(90px,0.5fr)]";
 
-const columns = [
-  "Agency Name",
-  "Branch Name",
-  "Country",
-  "City",
-  "Status",
-  "Primary contact name",
-  "Actions",
-];
+/** Grouped per the Figma review: agency identity and branch location each read as one column. */
+const columns = ["Agency Details", "Branch Details", "Status", "Primary contact name", "Actions"];
 
 type TabKey = "all" | "active" | "inactive";
+
+function AgencyTypeBadge({ type }: { type: AgencyType }) {
+  return type === "Service Partner" ? (
+    <StatusBadge tone="Service Partner">Service Partner</StatusBadge>
+  ) : (
+    <StatusBadge tone="Scheduled">Travel Agency</StatusBadge>
+  );
+}
 
 function AgencyStatusBadge({ status }: { status: TravelAgencyStatus }) {
   return status === "active" ? (
@@ -43,19 +45,22 @@ export function TravelAgencyBoard() {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>("all");
   const [query, setQuery] = useState("");
+  const [rows, setRows] = useState<TravelAgency[]>(TRAVEL_AGENCIES);
+  const [deleteTarget, setDeleteTarget] = useState<TravelAgency | null>(null);
 
   const agencies = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return TRAVEL_AGENCIES.filter((a) => (tab === "all" ? true : a.status === tab)).filter(
+    return rows.filter((a) => (tab === "all" ? true : a.status === tab)).filter(
       (a) =>
         !q ||
         a.agency.toLowerCase().includes(q) ||
         a.branch.toLowerCase().includes(q) ||
         a.country.toLowerCase().includes(q) ||
         a.city.toLowerCase().includes(q) ||
+        a.agencyType.toLowerCase().includes(q) ||
         a.contact.toLowerCase().includes(q),
     );
-  }, [tab, query]);
+  }, [rows, tab, query]);
 
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>
@@ -66,12 +71,12 @@ export function TravelAgencyBoard() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search"
+            placeholder="Search by agency name, type, or city"
             className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
           />
         </div>
         <Button iconLeading={Plus} onClick={() => router.push("/travel-agency/add")}>
-          Add Travel Agency
+          Add Agency
         </Button>
       </div>
 
@@ -83,7 +88,7 @@ export function TravelAgencyBoard() {
         >
           <Tabs.List
             type="button-minimal"
-            aria-label="Filter travel agencies by status"
+            aria-label="Filter agencies by status"
             className="w-fit self-start"
           >
             <Tabs.Item id="all">All</Tabs.Item>
@@ -96,7 +101,7 @@ export function TravelAgencyBoard() {
       {/* Table */}
       <div className="flex flex-col gap-4">
         <div className="overflow-x-auto">
-          <div className="min-w-[1080px]">
+          <div className="min-w-[1020px]">
             <div className={`grid w-full ${COLS} items-center rounded-lg bg-[#eceff2]`}>
               {columns.map((label) => (
                 <HeaderCell key={label}>
@@ -109,7 +114,7 @@ export function TravelAgencyBoard() {
             <div className="rounded-xl">
               {agencies.length === 0 ? (
                 <div className="flex min-h-[120px] items-center justify-center text-[14px] text-[#667085]">
-                  No travel agencies match your search.
+                  No agencies match your search.
                 </div>
               ) : (
                 agencies.map((agency, index) => (
@@ -119,17 +124,19 @@ export function TravelAgencyBoard() {
                       index !== agencies.length - 1 ? "border-b border-[#d5dde2]" : ""
                     }`}
                   >
-                    <Cell className="font-semibold">
-                      <span className="truncate">{agency.agency}</span>
+                    <Cell>
+                      <div className="flex min-w-0 flex-col items-start gap-1.5">
+                        <span className="max-w-full truncate font-semibold">{agency.agency}</span>
+                        <AgencyTypeBadge type={agency.agencyType} />
+                      </div>
                     </Cell>
-                    <Cell className="text-[#475467]">
-                      <span className="truncate">{agency.branch}</span>
-                    </Cell>
-                    <Cell className="text-[#475467]">
-                      <span className="truncate">{agency.country}</span>
-                    </Cell>
-                    <Cell className="text-[#475467]">
-                      <span className="truncate">{agency.city}</span>
+                    <Cell>
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-medium text-[#22292f]">{agency.branch}</p>
+                        <p className="truncate text-[12px] text-[#859bab]">
+                          {agency.city}, {agency.country}
+                        </p>
+                      </div>
                     </Cell>
                     <Cell>
                       <AgencyStatusBadge status={agency.status} />
@@ -141,6 +148,8 @@ export function TravelAgencyBoard() {
                       <TableActionsMenu
                         label={agency.agency}
                         viewHref={`/travel-agency/${encodeURIComponent(agency.agency)}`}
+                        onEdit={() => router.push(`/travel-agency/${encodeURIComponent(agency.agency)}/edit`)}
+                        onDelete={() => setDeleteTarget(agency)}
                       />
                     </Cell>
                   </div>
@@ -152,6 +161,20 @@ export function TravelAgencyBoard() {
 
         <TablePagination total={agencies.length} itemLabel="agencies" />
       </div>
+
+      <DeleteConfirmationModal
+        title="Agency"
+        label={deleteTarget?.agency ?? ""}
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        onDelete={() => {
+          if (!deleteTarget) return;
+          setRows((current) => current.filter((item) => item.agency !== deleteTarget.agency));
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

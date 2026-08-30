@@ -44,6 +44,14 @@ function isLiveBooking(booking: Booking) {
   return !finalStatuses.has(booking.status);
 }
 
+function getAdditionalPassengers(booking: Booking) {
+  return Math.max(0, Math.trunc(booking.additionalPassengers ?? 0));
+}
+
+function getTotalPassengers(booking: Booking) {
+  return 1 + getAdditionalPassengers(booking);
+}
+
 const bags = [
   { key: "bag-1", id: "Bag-001", bagId: "BAG-672948", status: "Delivered", tone: "Delivered" as StatusBadgeTone },
   { key: "bag-2", id: "Bag-002", bagId: "BAG-314826", status: "Delayed - At Checkout", tone: "Delivery Failed" as StatusBadgeTone },
@@ -285,6 +293,10 @@ function DetailsTab({
   onBagClick: (bag: BagPreview) => void;
   bagIdOverrides: Record<string, string>;
 }) {
+  const passengerName = booking.customer === "Aaliyah Khan" ? "Rami Bouhamed" : booking.customer;
+  const additionalPassengers = getAdditionalPassengers(booking);
+  const totalPassengers = getTotalPassengers(booking);
+
   return (
     <div className="flex flex-col gap-4">
       <InfoCard
@@ -304,10 +316,12 @@ function DetailsTab({
 
       <InfoCard title="Customer Details">
         <FieldGrid>
-          <Field label="Full Name" value={booking.customer === "Aaliyah Khan" ? "Rami Bouhamed" : booking.customer} />
+          <Field label="Passenger Name" value={passengerName} />
           <Field label="Phone Number" value={booking.phone} />
           <Field label="Email" value="yousri@bellman.media" />
           <Field label="Drop-off Time" value="28 Aug, 2024 | 11:20 AM - 1:20 PM" wide />
+          <Field label="Additional Passengers" value={String(additionalPassengers)} />
+          <Field label="Total Passengers" value={String(totalPassengers)} />
           <Field label="Identification" value="Passport - 10519860296867-8" />
           <Field label="Account Status" value={<StatusBadge tone="Delivery Failed">Deleted</StatusBadge>} />
           <Field label="Last Active" value={<StatusBadge tone="Delivery Failed">12 min ago</StatusBadge>} />
@@ -344,13 +358,18 @@ function DetailsTab({
 }
 
 function BookingTab({ booking }: { booking: Booking }) {
+  const additionalPassengers = getAdditionalPassengers(booking);
+  const totalPassengers = getTotalPassengers(booking);
+
   return (
     <div className="flex flex-col gap-4">
       <InfoCard title="Booking Details" titleTrailing={<RecentUpdateMark label="Booking status synced" />}>
         <FieldGrid>
           <Field label="Booking ID" value="1-951501" />
           <Field label="Booking Type" value="Door to Door" />
-          <Field label="Customer" value={booking.customer} />
+          <Field label="Passenger Name" value={booking.customer} />
+          <Field label="Additional Passengers" value={String(additionalPassengers)} />
+          <Field label="Total Passengers" value={String(totalPassengers)} />
           <Field label="Current Status" value={<StatusBadge tone={bookingTone[booking.status]}>{bookingLabel[booking.status]}</StatusBadge>} />
         </FieldGrid>
       </InfoCard>

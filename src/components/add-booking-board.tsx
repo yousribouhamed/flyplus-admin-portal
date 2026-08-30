@@ -2,14 +2,25 @@
 
 import {
   useMemo,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Calendar, Check, ChevronDown, FileText, Upload } from "@/icons";
+import { FlowStepper } from "@/components/flow-stepper";
+import { DatePicker } from "@/components/ui/date-picker";
+import { ArrowUpRight, Check, ChevronDown, FileText, Luggage, Upload, Users } from "@/icons";
+import {
+  CURRENT_SESSION,
+  TRAVEL_AGENCIES,
+  bookingServiceLabels,
+  travelAgencyCapabilities,
+  type BookingService,
+} from "@/data";
 import { Checkbox } from "@/components/ui/checkbox";
+import { isCentralAdmin } from "@/lib/permissions";
 import {
   Dialog,
   DialogClose,
@@ -102,37 +113,52 @@ function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
 }
 
 function DateInput({ value, onChange, placeholder = "DD/MM/YYYY" }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
-  return (
-    <div className="relative">
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="h-10 w-full rounded-lg bg-white pl-3 pr-10 text-[14px] font-medium text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear placeholder:text-[#98a2b3] focus:ring-2 focus:ring-brand"
-      />
-      <Calendar width={18} height={18} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
-    </div>
-  );
+  return <DatePicker value={value} onValueChange={onChange} placeholder={placeholder} ariaLabel="Flight date" />;
 }
 
-function NumberSelect({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+/** Stepper input: − value + . Used for passenger and bag counts. */
+function Counter({
+  value,
+  onChange,
+  min = 1,
+  max = 20,
+  label,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  min?: number;
+  max?: number;
+  label: string;
+}) {
+  const current = Number(value || min);
+  const step = (delta: number) => onChange(String(Math.min(max, Math.max(min, current + delta))));
+
   return (
-    <div className="relative">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`h-10 w-full appearance-none rounded-lg bg-white pl-3 pr-10 text-[14px] font-medium outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus:ring-2 focus:ring-brand ${value ? "text-[#22292f]" : "text-[#98a2b3]"}`}
+    <div className="inline-flex h-10 items-center rounded-lg bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset">
+      <button
+        type="button"
+        aria-label={`Decrease ${label}`}
+        onClick={() => step(-1)}
+        disabled={current <= min}
+        className="grid h-full w-10 shrink-0 place-items-center rounded-l-lg text-[18px] font-semibold text-[#344054] transition duration-100 ease-linear hover:bg-[#f9fafb] disabled:cursor-not-allowed disabled:opacity-40"
       >
-        <option value="" disabled>
-          {placeholder}
-        </option>
-        {Array.from({ length: 15 }).map((_, i) => (
-          <option key={i + 1} value={String(i + 1)} className="text-[#22292f]">
-            {i + 1}
-          </option>
-        ))}
-      </select>
-      <ChevronDown width={16} height={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
+        −
+      </button>
+      <span
+        aria-live="polite"
+        className="min-w-12 border-x border-[#e4e7ec] px-3 text-center text-[14px] font-semibold text-[#22292f]"
+      >
+        {current}
+      </span>
+      <button
+        type="button"
+        aria-label={`Increase ${label}`}
+        onClick={() => step(1)}
+        disabled={current >= max}
+        className="grid h-full w-10 shrink-0 place-items-center rounded-r-lg text-[18px] font-semibold text-[#344054] transition duration-100 ease-linear hover:bg-[#f9fafb] disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        +
+      </button>
     </div>
   );
 }
@@ -177,58 +203,141 @@ function RadioCard({
 /*  Stepper + summary                                                          */
 /* -------------------------------------------------------------------------- */
 
-const DEFAULT_STEP_NAMES = [
-  "Booking Type",
-  "Baggage Service",
-  "Flight Details",
-  "Location Details",
-  "Booking Details",
-  "Summary",
-];
+type StepId =
+  | "mode"
+  | "flight"
+  | "ticket"
+  | "service"
+  | "passenger"
+  | "pickup"
+  | "pickupSlot"
+  | "delivery"
+  | "deliverySlot"
+  | "review";
 
-const DEPARTURE_STEP_NAMES = [
-  "Booking Type",
-  "Baggage Service",
-  "Flight Details",
-  "Location Details",
-  "Time Details",
-  "Summary",
-];
+const stepLabels: Record<StepId, string> = {
+  mode: "Booking Mode",
+  flight: "Flight Details",
+  ticket: "Ticket Details",
+  service: "Service",
+  passenger: "Passenger Details",
+  pickup: "Pickup Details",
+  pickupSlot: "Pickup Slot",
+  delivery: "Delivery Details",
+  deliverySlot: "Delivery Slot",
+  review: "Review Booking",
+};
 
-const GROUP_STEP_NAMES = [
-  "Booking Type",
-  "Baggage Service",
-  "Flight & Location",
-  "Booking Details",
-  "Summary",
-];
+/**
+ * Builds the step list for an assisted booking.
+ * - Booking Mode only appears when the Agency can do both Individual and Group.
+ * - Flight and Ticket come first; their labels are service-agnostic because the
+ *   service isn't chosen until afterwards.
+ * - Location and slot are paired per leg: pickup location → pickup slot, then
+ *   delivery location → delivery slot.
+ * - A2D has no door pickup, and its delivery follows flight arrival
+ *   automatically, so it has neither slot step.
+ */
+function buildSteps({
+  showModeStep,
+  service,
+}: {
+  showModeStep: boolean;
+  service: BookingService | "";
+}): StepId[] {
+  const resolved = service || "D2A";
+  const steps: StepId[] = [];
+  if (showModeStep) steps.push("mode");
+  steps.push("flight", "ticket", "service", "passenger");
+  if (resolved === "D2A" || resolved === "D2D") steps.push("pickup", "pickupSlot");
+  if (resolved === "A2D" || resolved === "D2D") steps.push("delivery");
+  if (resolved === "D2D") steps.push("deliverySlot");
+  steps.push("review");
+  return steps;
+}
 
-const GROUP_DEPARTURE_STEP_NAMES = [
-  "Booking Type",
-  "Baggage Service",
-  "Flight & Location",
-  "Booking Details",
-  "Time Details",
-  "Summary",
-];
+/**
+ * Success state after an assisted booking is created. Reuses the existing
+ * individual passenger tracking link — no separate Agency tracking flow.
+ */
+function BookingCreatedScreen({
+  passengerName,
+  isGroup,
+  groupName,
+  onBack,
+  onCreateAnother,
+}: {
+  passengerName: string;
+  isGroup: boolean;
+  groupName: string;
+  onBack: () => void;
+  onCreateAnother: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const reference = "875011";
+  const trackingLink = `flyplus.co/track/${reference}`;
 
-function Stepper({ step, stepNames }: { step: number; stepNames: string[] }) {
+  const copyLink = async () => {
+    await navigator.clipboard?.writeText(`https://${trackingLink}`);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+
   return (
-    <div className="rounded-lg border border-[#eaecf0] bg-white p-4">
-      <div className="flex gap-1.5">
-        {stepNames.map((_, i) => (
-          <span
-            key={i}
-            className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
-              i < step ? "bg-brand" : "bg-[#dbeafe]"
-            }`}
-          />
-        ))}
+    <div className="flex min-h-[60vh] items-center justify-center" style={{ fontFamily: "var(--font-ui)" }}>
+      <div className="w-full max-w-[520px] rounded-2xl border border-[#eaecf0] bg-white p-8 text-center shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+        <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#ecfdf3] text-[#12b76a]">
+          <Check width={28} height={28} />
+        </span>
+        <h1 className="mt-5 text-[20px] font-semibold text-[#101828]">Booking Created Successfully</h1>
+        <p className="mt-2 text-[14px] font-medium text-[#667085]">
+          The booking has been created for {(isGroup ? groupName : passengerName) || "the passenger"}.
+        </p>
+
+        <div className="mt-6 rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4 text-left">
+          <p className="text-[13px] font-semibold text-[#344054]">
+            {isGroup
+              ? "The tracking link is ready to share with the Group Representative."
+              : "The passenger tracking link is ready to share."}
+          </p>
+          {isGroup && (
+            <p className="mt-1 text-[12px] font-medium text-[#667085]">
+              Group bookings continue through {passengerName || "the Group Representative"}, who coordinates
+              tracking on behalf of the group.
+            </p>
+          )}
+          <div className="mt-3 flex items-center gap-3 rounded-lg border border-[#eaecf0] bg-white px-3 py-2.5">
+            <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#22292f]">{trackingLink}</p>
+            <SecondaryButton onClick={copyLink} className="h-8 shrink-0 px-3 text-[13px]">
+              {copied ? "Copied" : "Copy link"}
+            </SecondaryButton>
+          </div>
+        </div>
+
+        <div className="mt-6 flex justify-center gap-2.5">
+          <SecondaryButton onClick={onBack}>Back to bookings</SecondaryButton>
+          <PrimaryButton onClick={onCreateAnother}>Create another</PrimaryButton>
+        </div>
       </div>
-      <p className="mt-3 text-[13px] font-semibold text-brand">
-        Step {step} of {stepNames.length} · {stepNames[step - 1]}
-      </p>
     </div>
+  );
+}
+
+/** "2 people | 1 bag" — the icon pair used in both the sidebar and the review step. */
+function PassengerCount({ people, bags }: { people: string; bags: string }) {
+  if (!people && !bags) return null;
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className="inline-flex items-center gap-1.5">
+        {people || "—"}
+        <Users className="h-4 w-4 text-[#344054]" aria-hidden="true" />
+      </span>
+      <span className="text-[#d0d5dd]">|</span>
+      <span className="inline-flex items-center gap-1.5">
+        {bags || "—"}
+        <Luggage className="h-4 w-4 text-[#344054]" aria-hidden="true" />
+      </span>
+    </span>
   );
 }
 
@@ -248,12 +357,11 @@ function SummaryRow({ label, value }: { label: string; value: ReactNode }) {
 /* -------------------------------------------------------------------------- */
 
 type BookingType = "Individual" | "Group";
-type BaggageService = "arrival" | "departure" | "both";
 
-const serviceLabel: Record<BaggageService, string> = {
-  arrival: "Arrival",
-  departure: "Departure",
-  both: "Both",
+const serviceDescriptions: Record<BookingService, string> = {
+  D2A: "Baggage collected from the passenger's door and taken to the airport.",
+  A2D: "Baggage collected at the airport and delivered to the passenger's door.",
+  D2D: "Baggage collected and delivered door to door — no flight required.",
 };
 
 /* -------------------------------------------------------------------------- */
@@ -270,57 +378,93 @@ export function AddBookingBoard() {
   const [airlineInstructionsAccepted, setAirlineInstructionsAccepted] = useState(false);
 
   const [bookingType, setBookingType] = useState<BookingType>("Individual");
-  const [service, setService] = useState<BaggageService | "">("");
+  const [service, setService] = useState<BookingService | "">("");
 
-  const [arrivalCode, setArrivalCode] = useState("");
-  const [arrivalDate, setArrivalDate] = useState("");
-  const [departureCode, setDepartureCode] = useState("");
-  const [departureDate, setDepartureDate] = useState("");
+  const [flightCode, setFlightCode] = useState("");
+  const [flightDate, setFlightDate] = useState("");
+  const [eTicket, setETicket] = useState("");
+  const [pnr, setPnr] = useState("");
+  const [travelClass, setTravelClass] = useState("");
 
   const [dropoff, setDropoff] = useState("");
   const [pickup, setPickup] = useState("");
-  const [departureTimeSlot, setDepartureTimeSlot] = useState("");
+  const [pickupTimeSlot, setPickupTimeSlot] = useState("");
+  const [deliveryTimeSlot, setDeliveryTimeSlot] = useState("");
 
   const [email, setEmail] = useState("");
   const [phoneCode, setPhoneCode] = useState("+966");
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
-  const [bags, setBags] = useState("");
-  const [coPassengers, setCoPassengers] = useState("");
+  const [bags, setBags] = useState("1");
+  const [totalPassengers, setTotalPassengers] = useState("1");
   const [groupName, setGroupName] = useState("");
   const [groupRepresentative, setGroupRepresentative] = useState("");
   const [groupEmail, setGroupEmail] = useState("");
   const [groupPhoneCode, setGroupPhoneCode] = useState("+971");
   const [groupPhone, setGroupPhone] = useState("");
-  const [groupBags, setGroupBags] = useState("");
-  const [groupPeople, setGroupPeople] = useState("");
+  const [groupBags, setGroupBags] = useState("1");
+  const [groupPeople, setGroupPeople] = useState("1");
+  const [groupManifest, setGroupManifest] = useState<UploadedFile[]>([]);
+  const [groupDocuments, setGroupDocuments] = useState<UploadedFile[]>([]);
 
-  const needsArrival = service === "arrival" || service === "both";
-  const needsDeparture = service === "departure" || service === "both";
-  const isDepartureOnly = service === "departure";
-  const isGroupBooking = bookingType === "Group";
-  const stepNames = isGroupBooking
-    ? isDepartureOnly
-      ? GROUP_DEPARTURE_STEP_NAMES
-      : GROUP_STEP_NAMES
-    : isDepartureOnly
-      ? DEPARTURE_STEP_NAMES
-      : DEFAULT_STEP_NAMES;
-  const isReviewStep = step === stepNames.length;
+  /**
+   * Attribution and capabilities come from the Agency the booking is made for.
+   * An Agent is locked to their own Agency (§6); a Central Admin books on behalf
+   * of any Agency, so they get to choose it.
+   */
+  const [agencyName, setAgencyName] = useState(CURRENT_SESSION.agency);
+  const agency = useMemo(
+    () => TRAVEL_AGENCIES.find((item) => item.agency === agencyName),
+    [agencyName],
+  );
+  const capabilities = agency?.capabilities ?? travelAgencyCapabilities;
+
+  /** Switching Agency restarts the flow — its capabilities re-shape the steps. */
+  const changeAgency = (next: string) => {
+    setAgencyName(next);
+    setService("");
+    setBookingType("Individual");
+    setStep(1);
+  };
+  const showModeStep = capabilities.individualBooking && capabilities.groupBooking;
+  const availableServices = useMemo(
+    () =>
+      (["D2A", "A2D", "D2D"] as const).filter((option) =>
+        option === "D2A" ? capabilities.d2a : option === "A2D" ? capabilities.a2d : capabilities.d2d,
+      ),
+    [capabilities],
+  );
+
+  const isGroupBooking = showModeStep && bookingType === "Group";
+  /** D2A picks up at the door; A2D delivers to the door; D2D does both. */
+  const needsPickup = service === "D2A" || service === "D2D";
+  const needsDelivery = service === "A2D" || service === "D2D";
+  const summaryPeople = isGroupBooking ? groupPeople : totalPassengers;
+  const summaryBags = isGroupBooking ? groupBags : bags;
+  const summaryAddress = [needsPickup ? pickup : "", needsDelivery ? dropoff : ""]
+    .filter(Boolean)
+    .join(" \u2192 ");
+
+  const steps = useMemo(() => buildSteps({ showModeStep, service }), [showModeStep, service]);
+  const stepNames = steps.map((id) => stepLabels[id]);
+  const currentStep = steps[step - 1];
+  const isReviewStep = currentStep === "review";
 
   const canContinue = useMemo(() => {
-    switch (step) {
-      case 1:
+    switch (currentStep) {
+      case "mode":
         return !!bookingType;
-      case 2:
+      case "service":
         return !!service;
-      case 3:
-        return (
-          (!needsArrival || (arrivalCode.trim() !== "" && arrivalDate.trim() !== "")) &&
-          (!needsDeparture || (departureCode.trim() !== "" && departureDate.trim() !== "")) &&
-          (!isGroupBooking || dropoff.trim() !== "")
-        );
-      case 4:
+      case "flight":
+        return flightCode.trim() !== "" && flightDate.trim() !== "";
+      case "ticket":
+        return eTicket.trim() !== "" && pnr.trim() !== "" && travelClass !== "";
+      case "pickup":
+        return pickup.trim() !== "";
+      case "delivery":
+        return dropoff.trim() !== "";
+      case "passenger":
         if (isGroupBooking) {
           return (
             groupName.trim() !== "" &&
@@ -328,28 +472,27 @@ export function AddBookingBoard() {
             groupEmail.trim() !== "" &&
             groupPhone.trim() !== "" &&
             groupBags !== "" &&
-            groupPeople !== ""
+            groupPeople !== "" &&
+            groupManifest.length > 0
           );
-        }
-        return (!needsArrival || dropoff.trim() !== "") && (!needsDeparture || pickup.trim() !== "");
-      case 5:
-        if (isGroupBooking) {
-          return isDepartureOnly ? departureTimeSlot !== "" : true;
-        }
-        if (isDepartureOnly) {
-          return departureTimeSlot !== "";
         }
         return (
           email.trim() !== "" &&
           phone.trim() !== "" &&
           name.trim() !== "" &&
           bags !== "" &&
-          coPassengers !== ""
+          totalPassengers !== ""
         );
+      case "pickupSlot":
+        return pickupTimeSlot !== "";
+      case "deliverySlot":
+        return deliveryTimeSlot !== "";
       default:
         return true;
     }
-  }, [step, bookingType, service, needsArrival, needsDeparture, isDepartureOnly, isGroupBooking, arrivalCode, arrivalDate, departureCode, departureDate, dropoff, pickup, departureTimeSlot, email, phone, name, bags, coPassengers, groupName, groupRepresentative, groupEmail, groupPhone, groupBags, groupPeople]);
+  }, [currentStep, bookingType, service, flightCode, flightDate, eTicket, pnr, travelClass, needsPickup, needsDelivery, isGroupBooking, dropoff, pickup, pickupTimeSlot, deliveryTimeSlot, email, phone, name, bags, totalPassengers, groupName, groupRepresentative, groupEmail, groupPhone, groupBags, groupPeople, groupManifest]);
+
+  const passengerName = isGroupBooking ? groupRepresentative : name;
 
   const base = 125;
   const vat = 125;
@@ -375,77 +518,85 @@ export function AddBookingBoard() {
 
   if (submitted) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center" style={{ fontFamily: "var(--font-ui)" }}>
-        <div className="w-full max-w-[440px] rounded-2xl border border-[#eaecf0] bg-white p-8 text-center shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
-          <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#ecfdf3] text-[#12b76a]">
-            <Check width={28} height={28} />
-          </span>
-          <h1 className="mt-5 text-[20px] font-semibold text-[#101828]">Booking created</h1>
-          <p className="mt-2 text-[14px] font-medium text-[#667085]">
-            The {bookingType.toLowerCase()} booking has been created and added to Agency Bookings.
-          </p>
-          <div className="mt-6 flex justify-center gap-2.5">
-            <SecondaryButton onClick={() => router.push("/agency-booking")}>Back to bookings</SecondaryButton>
-            <PrimaryButton
-              onClick={() => {
-                setSubmitted(false);
-                setStep(1);
-              }}
-            >
-              Create another
-            </PrimaryButton>
-          </div>
-        </div>
-      </div>
+      <BookingCreatedScreen
+        passengerName={passengerName}
+        isGroup={isGroupBooking}
+        groupName={groupName}
+        onBack={() => router.push("/agency-booking")}
+        onCreateAnother={() => {
+          setSubmitted(false);
+          setStep(1);
+        }}
+      />
     );
   }
 
   return (
     <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}>
       {/* Header */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#eaecf0] pb-4">
-        <div>
-          <h1 className="text-[18px] font-semibold text-[#101828]">Add Booking</h1>
-          <p className="mt-1 text-[13px] font-medium text-[#667085]">
-            Step {step} of {stepNames.length}
-          </p>
+      <div className="mb-5 border-b border-[#eaecf0] pb-4">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-[20px] font-semibold text-[#101828]">Create Booking</h1>
+            <p className="mt-1 text-[14px] font-medium text-[#667085]">
+              Create a booking on behalf of a passenger.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+            {step === 1 ? (
+              <SecondaryButton onClick={() => router.push("/agency-booking")}>Cancel</SecondaryButton>
+            ) : (
+              <SecondaryButton onClick={() => setStep((s) => s - 1)}>Back</SecondaryButton>
+            )}
+            <PrimaryButton onClick={handlePrimary} disabled={!canContinue || submitting}>
+              {submitting ? "Creating…" : isReviewStep ? "Create Booking" : "Continue"}
+            </PrimaryButton>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {step === 1 ? (
-            <SecondaryButton onClick={() => router.push("/agency-booking")}>Cancel</SecondaryButton>
-          ) : (
-            <SecondaryButton onClick={() => setStep((s) => s - 1)}>Back</SecondaryButton>
-          )}
-          <PrimaryButton onClick={handlePrimary} disabled={!canContinue || submitting}>
-            {submitting ? "Creating…" : step === stepNames.length ? "Review & Accept" : "Continue"}
-          </PrimaryButton>
+        <div className="mt-4 min-w-0">
+          <FlowStepper step={step} stepNames={stepNames} />
         </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className={`grid gap-5 ${isReviewStep ? "" : "xl:grid-cols-[minmax(0,1fr)_360px]"}`}>
         <main className="min-w-0">
-          <Stepper step={step} stepNames={stepNames} />
-          <div className="mt-4 grid gap-4">
-            {step === 1 && <BookingTypeStep value={bookingType} onChange={setBookingType} />}
-            {step === 2 && <BaggageServiceStep value={service} onChange={setService} />}
-            {step === 3 && (
-              <FlightDetailsStep
-                bookingType={bookingType}
-                needsArrival={needsArrival}
-                needsDeparture={needsDeparture}
-                arrivalCode={arrivalCode}
-                setArrivalCode={setArrivalCode}
-                arrivalDate={arrivalDate}
-                setArrivalDate={setArrivalDate}
-                departureCode={departureCode}
-                setDepartureCode={setDepartureCode}
-                departureDate={departureDate}
-                setDepartureDate={setDepartureDate}
-                dropoff={dropoff}
-                setDropoff={setDropoff}
+          <div className="grid gap-4">
+            {currentStep === "mode" && <BookingTypeStep value={bookingType} onChange={setBookingType} />}
+            {currentStep === "service" && (
+              <ServiceStep value={service} onChange={setService} options={availableServices} />
+            )}
+            {currentStep === "flight" && (
+              <FlightDetailsStep code={flightCode} setCode={setFlightCode} date={flightDate} setDate={setFlightDate} />
+            )}
+            {currentStep === "ticket" && (
+              <TicketDetailsStep
+                eTicket={eTicket}
+                setETicket={setETicket}
+                pnr={pnr}
+                setPnr={setPnr}
+                travelClass={travelClass}
+                setTravelClass={setTravelClass}
               />
             )}
-            {step === 4 && isGroupBooking && (
+            {currentStep === "pickup" && (
+              <LocationDetailsStep
+                title="Pickup Details"
+                description="Where should we collect the passenger's baggage?"
+                label="Pickup location (Hotel/Address)"
+                value={pickup}
+                onChange={setPickup}
+              />
+            )}
+            {currentStep === "delivery" && (
+              <LocationDetailsStep
+                title="Delivery Details"
+                description="Where should we deliver the passenger's baggage?"
+                label="Delivery location (Hotel/Address)"
+                value={dropoff}
+                onChange={setDropoff}
+              />
+            )}
+            {currentStep === "passenger" && isGroupBooking && (
               <GroupBookingDetailsStep
                 groupName={groupName}
                 setGroupName={setGroupName}
@@ -461,29 +612,15 @@ export function AddBookingBoard() {
                 setBags={setGroupBags}
                 people={groupPeople}
                 setPeople={setGroupPeople}
+                manifest={groupManifest}
+                setManifest={setGroupManifest}
+                documents={groupDocuments}
+                setDocuments={setGroupDocuments}
               />
             )}
-            {step === 4 && !isGroupBooking && (
-              <LocationDetailsStep
-                needsArrival={needsArrival}
-                needsDeparture={needsDeparture}
-                dropoff={dropoff}
-                setDropoff={setDropoff}
-                pickup={pickup}
-                setPickup={setPickup}
-              />
-            )}
-            {step === 5 && isDepartureOnly && (
-              <DepartureTimeDetailsStep
-                bookingType={bookingType}
-                service={serviceLabel.departure}
-                timeSlot={departureTimeSlot}
-                setTimeSlot={setDepartureTimeSlot}
-              />
-            )}
-            {step === 5 && !isDepartureOnly && !isGroupBooking && (
+            {currentStep === "passenger" && !isGroupBooking && service && (
               <BookingDetailsStep
-                bookingType={bookingType}
+                service={service}
                 email={email}
                 setEmail={setEmail}
                 phoneCode={phoneCode}
@@ -494,81 +631,136 @@ export function AddBookingBoard() {
                 setName={setName}
                 bags={bags}
                 setBags={setBags}
-                coPassengers={coPassengers}
-                setCoPassengers={setCoPassengers}
+                totalPassengers={totalPassengers}
+                setTotalPassengers={setTotalPassengers}
               />
             )}
-            {isReviewStep && (
+            {currentStep === "pickupSlot" && (
+              <TimeSlotStep
+                title="Pickup Slot"
+                label="Pickup Time Slot"
+                description="When should the driver collect the baggage?"
+                timeSlot={pickupTimeSlot}
+                setTimeSlot={setPickupTimeSlot}
+              />
+            )}
+            {currentStep === "deliverySlot" && (
+              <TimeSlotStep
+                title="Delivery Slot"
+                label="Delivery Time Slot"
+                description="When should the baggage be delivered?"
+                timeSlot={deliveryTimeSlot}
+                setTimeSlot={setDeliveryTimeSlot}
+              />
+            )}
+            {isReviewStep && service && (
               <ReviewStep
                 base={base}
                 vat={vat}
                 discount={discount}
                 total={total}
                 data={{
-                  bookingType,
-                  service: service ? serviceLabel[service] : "—",
+                  bookingMode: showModeStep ? bookingType : "Individual",
+                  service,
+                  agency: agencyName,
+                  createdBy: CURRENT_SESSION.agentName,
+                  bookingChannel: CURRENT_SESSION.bookingChannel,
                   email: isGroupBooking ? groupEmail : email,
                   phone: isGroupBooking
                     ? groupPhone
                       ? `${groupPhoneCode} ${groupPhone}`
-                      : "—"
+                      : ""
                     : phone
                       ? `${phoneCode} ${phone}`
-                      : "—",
-                  name: isGroupBooking ? groupName : name,
+                      : "",
+                  name: passengerName,
                   bags: isGroupBooking ? groupBags : bags,
-                  coPassengers: isGroupBooking ? groupPeople : coPassengers,
-                  groupRepresentative,
-                  arrivalCode,
-                  arrivalDate,
-                  departureCode,
-                  departureDate,
+                  totalPassengers: isGroupBooking ? groupPeople : totalPassengers,
+                  flightCode,
+                  flightDate,
+                  eTicket,
+                  pnr,
+                  travelClass,
                   dropoff,
                   pickup,
-                  departureTimeSlot,
-                  needsArrival,
-                  needsDeparture,
+                  pickupTimeSlot,
+                  deliveryTimeSlot,
+                  needsPickup,
+                  needsDelivery,
                 }}
               />
             )}
           </div>
         </main>
 
+        {!isReviewStep && (
         <aside className="grid h-fit gap-4">
           {/* Live summary */}
           <section className="rounded-lg border border-[#eaecf0] bg-white p-4">
-            <h2 className="text-[15px] font-semibold text-[#22292f]">Booking summary</h2>
+            <h2 className="text-[15px] font-semibold text-[#22292f]">Review Booking</h2>
             <div className="mt-4 grid gap-2.5">
-              <SummaryRow label="Booking type" value={bookingType} />
-              <SummaryRow label="Baggage service" value={service ? serviceLabel[service] : ""} />
-              {needsArrival && <SummaryRow label="Arrival flight" value={arrivalCode} />}
-              {needsDeparture && <SummaryRow label="Departure flight" value={departureCode} />}
-              {isDepartureOnly && <SummaryRow label="Time slot" value={departureTimeSlot} />}
-              <SummaryRow label="Name" value={isGroupBooking ? groupName : name} />
-              <SummaryRow label="Bags" value={isGroupBooking ? groupBags : bags} />
+              {showModeStep && <SummaryRow label="Mode" value={bookingType} />}
+              <SummaryRow
+                label="Flight Code, Date"
+                value={[flightCode, flightDate].filter(Boolean).join(" | ")}
+              />
+              <SummaryRow label="PNR, Travel class" value={[pnr, travelClass].filter(Boolean).join(", ")} />
+              <SummaryRow
+                label="Service"
+                value={service ? `${service} · ${bookingServiceLabels[service]}` : ""}
+              />
+              <SummaryRow label="Passenger Details" value={<PassengerCount people={summaryPeople} bags={summaryBags} />} />
+              <SummaryRow label="Address" value={summaryAddress} />
+              {steps.includes("pickupSlot") && <SummaryRow label="Pickup Slot" value={pickupTimeSlot} />}
+              {steps.includes("deliverySlot") && <SummaryRow label="Delivery Slot" value={deliveryTimeSlot} />}
             </div>
-            <div className="mt-4 rounded-lg border border-[#eaecf0] bg-[#f9fafb] p-3">
-              <p className="text-[12px] font-semibold text-[#344054]">What's next</p>
-              <p className="mt-1 text-[12px] font-medium leading-5 text-[#667085]">
-                {step < stepNames.length
-                  ? "Complete each step — required fields must be filled before you can continue."
-                  : "Review the summary and charges, then accept to create the booking."}
-              </p>
+
+            <div className="mt-4 grid gap-2.5 border-t border-[#eaecf0] pt-4">
+              <p className="text-[12px] font-semibold text-[#344054]">Booking source</p>
+              {isCentralAdmin ? (
+                <label className="grid gap-1.5">
+                  <span className="text-[13px] font-medium text-[#667085]">Booking for Agency</span>
+                  <div className="relative">
+                    <select
+                      value={agencyName}
+                      onChange={(event) => changeAgency(event.target.value)}
+                      className="h-9 w-full appearance-none rounded-lg bg-white pl-3 pr-9 text-[13px] font-semibold text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus:ring-2 focus:ring-brand"
+                    >
+                      {TRAVEL_AGENCIES.map((item) => (
+                        <option key={item.agency} value={item.agency}>
+                          {item.agency} · {item.agencyType}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      width={14}
+                      height={14}
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#98a2b3]"
+                    />
+                  </div>
+                </label>
+              ) : (
+                <SummaryRow label="Agency" value={agencyName} />
+              )}
+              <SummaryRow label="Created by" value={CURRENT_SESSION.agentName} />
+              <SummaryRow label="Channel" value={CURRENT_SESSION.bookingChannel} />
             </div>
+
           </section>
 
-          {isGroupBooking && step === 4 && <GroupManifestGuidanceCard />}
+          {isGroupBooking && currentStep === "passenger" && <GroupManifestGuidanceCard />}
         </aside>
+        )}
       </div>
 
-      <AcceptTermsModal
+      <ConfirmBookingModal
         open={acceptModalOpen}
         onOpenChange={setAcceptModalOpen}
         servicePolicyAccepted={servicePolicyAccepted}
         onServicePolicyAccepted={setServicePolicyAccepted}
         airlineInstructionsAccepted={airlineInstructionsAccepted}
         onAirlineInstructionsAccepted={setAirlineInstructionsAccepted}
-        onAccept={handleAcceptTerms}
+        onConfirm={handleAcceptTerms}
         isSubmitting={submitting}
       />
     </div>
@@ -581,7 +773,7 @@ export function AddBookingBoard() {
 
 function BookingTypeStep({ value, onChange }: { value: BookingType; onChange: (v: BookingType) => void }) {
   return (
-    <Section title="Booking Type" description="Who is this booking for?">
+    <Section title="Booking Mode" description="Who is this booking for?">
       <div className="grid gap-3 sm:grid-cols-2">
         <RadioCard
           selected={value === "Individual"}
@@ -600,88 +792,102 @@ function BookingTypeStep({ value, onChange }: { value: BookingType; onChange: (v
   );
 }
 
-function BaggageServiceStep({ value, onChange }: { value: BaggageService | ""; onChange: (v: BaggageService) => void }) {
+function ServiceStep({
+  value,
+  onChange,
+  options,
+}: {
+  value: BookingService | "";
+  onChange: (v: BookingService) => void;
+  options: readonly BookingService[];
+}) {
   return (
-    <Section title="Baggage Service" description="Which baggage service do you need?">
+    <Section title="Service" description="Select the service required for this passenger.">
       <div className="grid gap-3">
-        <RadioCard
-          selected={value === "arrival"}
-          title="Arrival"
-          description="Baggage delivered to your hotel after flight landing"
-          onSelect={() => onChange("arrival")}
-        />
-        <RadioCard
-          selected={value === "departure"}
-          title="Departure"
-          description="Baggage picked up from your hotel before your flight"
-          onSelect={() => onChange("departure")}
-        />
-        <RadioCard
-          selected={value === "both"}
-          title="Both"
-          description="Pickup before departure and delivery after arrival"
-          onSelect={() => onChange("both")}
-        />
+        {options.map((option) => (
+          <RadioCard
+            key={option}
+            selected={value === option}
+            title={`${bookingServiceLabels[option]} (${option})`}
+            description={serviceDescriptions[option]}
+            onSelect={() => onChange(option)}
+          />
+        ))}
       </div>
     </Section>
   );
 }
 
 function FlightDetailsStep({
-  bookingType,
-  needsArrival,
-  needsDeparture,
-  arrivalCode,
-  setArrivalCode,
-  arrivalDate,
-  setArrivalDate,
-  departureCode,
-  setDepartureCode,
-  departureDate,
-  setDepartureDate,
-  dropoff,
-  setDropoff,
+  code,
+  setCode,
+  date,
+  setDate,
 }: {
-  bookingType: BookingType;
-  needsArrival: boolean;
-  needsDeparture: boolean;
-  arrivalCode: string;
-  setArrivalCode: (v: string) => void;
-  arrivalDate: string;
-  setArrivalDate: (v: string) => void;
-  departureCode: string;
-  setDepartureCode: (v: string) => void;
-  departureDate: string;
-  setDepartureDate: (v: string) => void;
-  dropoff: string;
-  setDropoff: (v: string) => void;
+  code: string;
+  setCode: (v: string) => void;
+  date: string;
+  setDate: (v: string) => void;
 }) {
   return (
-    <Section title="Flight Details" description="Enter the flight information for the selected service.">
-      <div className="grid gap-5">
-        {needsArrival && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FieldControl label="Arrival flight code" required>
-              <TextInput value={arrivalCode} onChange={(e) => setArrivalCode(e.target.value)} placeholder="eg. AH 75XX" />
-            </FieldControl>
-            <FieldControl label="Arrival date" required>
-              <DateInput value={arrivalDate} onChange={setArrivalDate} />
-            </FieldControl>
+    <Section title="Flight Details" description="Enter the passenger's flight for this booking.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FieldControl label="Flight Code" required>
+          <TextInput value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g., AH 7500" />
+        </FieldControl>
+        <FieldControl label="Flight Date" required>
+          <DateInput value={date} onChange={setDate} />
+        </FieldControl>
+      </div>
+    </Section>
+  );
+}
+
+const TRAVEL_CLASSES = ["Economy", "Premium Economy", "Business", "First"];
+
+function TicketDetailsStep({
+  eTicket,
+  setETicket,
+  pnr,
+  setPnr,
+  travelClass,
+  setTravelClass,
+}: {
+  eTicket: string;
+  setETicket: (v: string) => void;
+  pnr: string;
+  setPnr: (v: string) => void;
+  travelClass: string;
+  setTravelClass: (v: string) => void;
+}) {
+  return (
+    <Section title="Ticket Details" description="Enter the passenger's ticket reference and travel class.">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <FieldControl label="E-ticket Number" required>
+          <TextInput value={eTicket} onChange={(e) => setETicket(e.target.value)} placeholder="e.g., 065-2412345678" />
+        </FieldControl>
+        <FieldControl label="PNR" required>
+          <TextInput value={pnr} onChange={(e) => setPnr(e.target.value.toUpperCase())} placeholder="e.g., YG1986" />
+        </FieldControl>
+        <FieldControl label="Travel Class" required>
+          <div className="relative">
+            <select
+              value={travelClass}
+              onChange={(e) => setTravelClass(e.target.value)}
+              className={`h-10 w-full appearance-none rounded-lg bg-white pl-3 pr-10 text-[14px] font-medium outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus:ring-2 focus:ring-brand ${travelClass ? "text-[#22292f]" : "text-[#98a2b3]"}`}
+            >
+              <option value="" disabled>
+                Select travel class
+              </option>
+              {TRAVEL_CLASSES.map((option) => (
+                <option key={option} value={option} className="text-[#22292f]">
+                  {option}
+                </option>
+              ))}
+            </select>
+            <ChevronDown width={16} height={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
           </div>
-        )}
-        {needsDeparture && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FieldControl label="Departure flight code" required>
-              <TextInput value={departureCode} onChange={(e) => setDepartureCode(e.target.value)} placeholder="eg. AH 75XX" />
-            </FieldControl>
-            <FieldControl label="Departure date" required>
-              <DateInput value={departureDate} onChange={setDepartureDate} />
-            </FieldControl>
-          </div>
-        )}
-        {bookingType === "Group" && (
-          <LocationField label="Drop-off location (Hotel/Address)" value={dropoff} onChange={setDropoff} />
-        )}
+        </FieldControl>
       </div>
     </Section>
   );
@@ -690,7 +896,7 @@ function FlightDetailsStep({
 function LocationField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <FieldControl label={label} required>
-      <TextInput value={value} onChange={(e) => onChange(e.target.value)} placeholder="Enter your location" />
+      <TextInput value={value} onChange={(e) => onChange(e.target.value)} placeholder="Search for a hotel or enter an address" />
       <button type="button" className="mt-0.5 w-fit text-[13px] font-semibold text-brand hover:brightness-90">
         + Add new address
       </button>
@@ -699,38 +905,37 @@ function LocationField({ label, value, onChange }: { label: string; value: strin
 }
 
 function LocationDetailsStep({
-  needsArrival,
-  needsDeparture,
-  dropoff,
-  setDropoff,
-  pickup,
-  setPickup,
+  title,
+  description,
+  label,
+  value,
+  onChange,
 }: {
-  needsArrival: boolean;
-  needsDeparture: boolean;
-  dropoff: string;
-  setDropoff: (v: string) => void;
-  pickup: string;
-  setPickup: (v: string) => void;
+  title: string;
+  description: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
 }) {
   return (
-    <Section title="Location Details" description="Where should we collect and deliver the baggage?">
-      <div className="grid gap-5 sm:grid-cols-2">
-        {needsArrival && <LocationField label="Drop-off location (Hotel/Address)" value={dropoff} onChange={setDropoff} />}
-        {needsDeparture && <LocationField label="Pickup location (Hotel/Address)" value={pickup} onChange={setPickup} />}
-      </div>
-    </Section>
+    <div className="grid gap-4">
+      <Section title={title} description={description}>
+        <LocationField label={label} value={value} onChange={onChange} />
+      </Section>
+    </div>
   );
 }
 
-function DepartureTimeDetailsStep({
-  bookingType,
-  service,
+function TimeSlotStep({
+  title,
+  label,
+  description,
   timeSlot,
   setTimeSlot,
 }: {
-  bookingType: BookingType;
-  service: string;
+  title: string;
+  label: string;
+  description: string;
   timeSlot: string;
   setTimeSlot: (v: string) => void;
 }) {
@@ -744,21 +949,8 @@ function DepartureTimeDetailsStep({
 
   return (
     <div className="grid gap-4">
-      <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
-        <div className="grid gap-x-10 gap-y-4 sm:grid-cols-[max-content_max-content]">
-          <div>
-            <p className="text-[13px] font-semibold text-[#8aa0b2]">Booking Type</p>
-            <p className="mt-1 text-[14px] font-semibold text-[#22292f]">{bookingType}</p>
-          </div>
-          <div>
-            <p className="text-[13px] font-semibold text-[#8aa0b2]">Baggage Service</p>
-            <p className="mt-1 text-[14px] font-semibold text-[#22292f]">{service}</p>
-          </div>
-        </div>
-      </section>
-
-      <Section title="Time Details">
-        <FieldControl label="Time Slot" required className="max-w-[420px]">
+      <Section title={title} description={description}>
+        <FieldControl label={label} required className="max-w-[420px]">
           <div className="relative">
             <select
               value={timeSlot}
@@ -782,23 +974,127 @@ function DepartureTimeDetailsStep({
   );
 }
 
-function UploadBox({ title, description }: { title: string; description: string }) {
+const MAX_UPLOAD_FILES = 5;
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+const UPLOAD_ACCEPT = ".csv,.xls,.xlsx,.pdf,.zip";
+
+interface UploadedFile {
+  id: string;
+  name: string;
+  size: number;
+}
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes}B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)}KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)}MB`;
+}
+
+/** Drop zone backed by a real file input. Reports accepted files and rejection reasons. */
+function UploadBox({
+  title,
+  description,
+  files,
+  onFilesChange,
+}: {
+  title: string;
+  description: string;
+  files: UploadedFile[];
+  onFilesChange: (next: UploadedFile[]) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [error, setError] = useState("");
+
+  const addFiles = (incoming: FileList | null) => {
+    if (!incoming || incoming.length === 0) return;
+
+    const tooLarge: string[] = [];
+    const accepted: UploadedFile[] = [];
+
+    Array.from(incoming).forEach((file) => {
+      if (file.size > MAX_UPLOAD_BYTES) {
+        tooLarge.push(file.name);
+        return;
+      }
+      if (files.some((existing) => existing.name === file.name && existing.size === file.size)) return;
+      accepted.push({ id: `${file.name}-${file.size}-${file.lastModified}`, name: file.name, size: file.size });
+    });
+
+    const room = MAX_UPLOAD_FILES - files.length;
+    const kept = accepted.slice(0, Math.max(0, room));
+
+    const messages: string[] = [];
+    if (tooLarge.length > 0) messages.push(`${tooLarge.join(", ")} exceeds the 100MB limit.`);
+    if (accepted.length > kept.length) messages.push(`Only ${MAX_UPLOAD_FILES} files can be uploaded.`);
+    setError(messages.join(" "));
+
+    if (kept.length > 0) onFilesChange([...files, ...kept]);
+  };
+
   return (
-    <button
-      type="button"
-      className="flex min-h-[140px] w-full flex-col items-center justify-center rounded-xl border border-dashed border-[#d0d5dd] bg-[#fcfcfd] p-5 text-center transition duration-100 ease-linear hover:border-brand hover:bg-[#f5f9ff]"
-    >
-      <span className="grid size-11 place-items-center rounded-full border border-[#d0d5dd] bg-white text-[#667085]">
-        <Upload width={18} height={18} />
-      </span>
-      <span className="mt-4 text-[14px] font-semibold text-[#22292f]">{title}</span>
-      <span className="mt-1 text-[13px] font-medium text-[#667085]">{description}</span>
-      <span className="mt-2 text-[12px] font-medium text-[#98a2b3]">CSV, Excel, PDF · Max 5 files · Up to 100MB</span>
-    </button>
+    <div className="grid gap-2">
+      <div
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          addFiles(event.dataTransfer.files);
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className={`flex min-h-[140px] w-full flex-col items-center justify-center rounded-xl border border-dashed p-5 text-center transition duration-100 ease-linear hover:border-brand hover:bg-[#f5f9ff] ${
+            dragging ? "border-brand bg-[#f5f9ff]" : "border-[#d0d5dd] bg-[#fcfcfd]"
+          }`}
+        >
+          <span className="grid size-11 place-items-center rounded-full border border-[#d0d5dd] bg-white text-[#667085]">
+            <Upload width={18} height={18} />
+          </span>
+          <span className="mt-4 text-[14px] font-semibold text-[#22292f]">{title}</span>
+          <span className="mt-1 text-[13px] font-medium text-[#667085]">{description}</span>
+          <span className="mt-2 text-[12px] font-medium text-[#98a2b3]">
+            CSV, Excel, PDF · Max {MAX_UPLOAD_FILES} files · Up to 100MB
+          </span>
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept={UPLOAD_ACCEPT}
+          className="sr-only"
+          aria-label={title}
+          onChange={(event) => {
+            addFiles(event.target.files);
+            event.target.value = "";
+          }}
+        />
+      </div>
+
+      {error && <p className="text-[12px] font-medium text-[#b42318]">{error}</p>}
+
+      {files.length > 0 && (
+        <div className="grid gap-2">
+          {files.map((file) => (
+            <UploadedFileRow
+              key={file.id}
+              name={file.name}
+              size={formatFileSize(file.size)}
+              onRemove={() => onFilesChange(files.filter((item) => item.id !== file.id))}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
-function UploadedFileRow({ name, size }: { name: string; size: string }) {
+function UploadedFileRow({ name, size, onRemove }: { name: string; size: string; onRemove: () => void }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border border-[#eaecf0] bg-white p-3">
       <div className="flex min-w-0 items-center gap-3">
@@ -810,7 +1106,12 @@ function UploadedFileRow({ name, size }: { name: string; size: string }) {
           <p className="mt-0.5 text-[12px] font-medium text-[#667085]">{size}</p>
         </div>
       </div>
-      <button type="button" className="shrink-0 rounded-md px-2 text-[20px] leading-none text-[#98a2b3] transition duration-100 ease-linear hover:bg-[#f2f4f7] hover:text-[#344054]">
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${name}`}
+        className="shrink-0 rounded-md px-2 text-[20px] leading-none text-[#98a2b3] transition duration-100 ease-linear hover:bg-[#f2f4f7] hover:text-[#344054]"
+      >
         ×
       </button>
     </div>
@@ -851,6 +1152,10 @@ function GroupBookingDetailsStep(props: {
   setBags: (v: string) => void;
   people: string;
   setPeople: (v: string) => void;
+  manifest: UploadedFile[];
+  setManifest: (next: UploadedFile[]) => void;
+  documents: UploadedFile[];
+  setDocuments: (next: UploadedFile[]) => void;
 }) {
   return (
     <Section title="Booking Details" description="Group representative details, baggage count, and passenger manifest.">
@@ -876,7 +1181,7 @@ function GroupBookingDetailsStep(props: {
                   <select
                     value={props.phoneCode}
                     onChange={(e) => props.setPhoneCode(e.target.value)}
-                    className="h-10 w-full appearance-none rounded-lg bg-white pl-3 pr-8 text-[14px] font-semibold text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset focus:ring-2 focus:ring-brand"
+                    className="h-10 w-full appearance-none rounded-lg bg-white pl-3 pr-9 text-[14px] font-semibold text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset focus:ring-2 focus:ring-brand"
                   >
                     <option value="+971">+971</option>
                     <option value="+966">+966</option>
@@ -884,16 +1189,16 @@ function GroupBookingDetailsStep(props: {
                     <option value="+974">+974</option>
                     <option value="+965">+965</option>
                   </select>
-                  <ChevronDown width={14} height={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
+                  <ChevronDown width={14} height={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
                 </div>
                 <TextInput value={props.phone} onChange={(e) => props.setPhone(e.target.value)} placeholder="(555) 000-0000" />
               </div>
             </FieldControl>
             <FieldControl label="Number of Bags" required>
-              <NumberSelect value={props.bags} onChange={props.setBags} placeholder="Select number" />
+              <Counter value={props.bags} onChange={props.setBags} min={1} label="number of bags" />
             </FieldControl>
             <FieldControl label="Total People in Group" required>
-              <NumberSelect value={props.people} onChange={props.setPeople} placeholder="Select number" />
+              <Counter value={props.people} onChange={props.setPeople} min={1} label="total people in group" />
             </FieldControl>
           </div>
 
@@ -903,6 +1208,8 @@ function GroupBookingDetailsStep(props: {
             <UploadBox
               title="Upload passenger list (manifest) for this group"
               description="Drag and drop or click to browse"
+              files={props.manifest}
+              onFilesChange={props.setManifest}
             />
           </FieldControl>
 
@@ -914,23 +1221,29 @@ function GroupBookingDetailsStep(props: {
             <UploadBox
               title="Upload supporting documents for this group"
               description="Drag and drop or click to browse"
+              files={props.documents}
+              onFilesChange={props.setDocuments}
             />
           </div>
 
-          <div className="grid gap-2">
-            <UploadedFileRow name="document.pdf" size="516.34KB" />
-            <UploadedFileRow name="intro.zip" size="246.95KB" />
-            <UploadedFileRow name="conclusion.xlsx" size="344.6KB" />
-          </div>
-
-          <SecondaryButton className="w-fit">Remove all files</SecondaryButton>
+          {(props.manifest.length > 0 || props.documents.length > 0) && (
+            <SecondaryButton
+              className="w-fit"
+              onClick={() => {
+                props.setManifest([]);
+                props.setDocuments([]);
+              }}
+            >
+              Remove all files
+            </SecondaryButton>
+          )}
       </div>
     </Section>
   );
 }
 
 function BookingDetailsStep(props: {
-  bookingType: BookingType;
+  service: BookingService;
   email: string;
   setEmail: (v: string) => void;
   phoneCode: string;
@@ -941,11 +1254,14 @@ function BookingDetailsStep(props: {
   setName: (v: string) => void;
   bags: string;
   setBags: (v: string) => void;
-  coPassengers: string;
-  setCoPassengers: (v: string) => void;
+  totalPassengers: string;
+  setTotalPassengers: (v: string) => void;
 }) {
   return (
-    <Section title="Booking Details" description="Passenger contact and baggage information.">
+    <Section
+      title="Passenger Details"
+      description="Enter the details of the passenger for whom you are creating this booking."
+    >
       <div className="grid gap-5">
         <div className="grid gap-5 sm:grid-cols-2">
           <FieldControl label="Email address" required>
@@ -962,7 +1278,7 @@ function BookingDetailsStep(props: {
                 <select
                   value={props.phoneCode}
                   onChange={(e) => props.setPhoneCode(e.target.value)}
-                  className="h-10 w-full appearance-none rounded-lg bg-white pl-3 pr-8 text-[14px] font-semibold text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset focus:ring-2 focus:ring-brand"
+                  className="h-10 w-full appearance-none rounded-lg bg-white pl-3 pr-9 text-[14px] font-semibold text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset focus:ring-2 focus:ring-brand"
                 >
                   <option value="+966">+966</option>
                   <option value="+971">+971</option>
@@ -970,28 +1286,33 @@ function BookingDetailsStep(props: {
                   <option value="+974">+974</option>
                   <option value="+965">+965</option>
                 </select>
-                <ChevronDown width={14} height={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
+                <ChevronDown width={14} height={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
               </div>
               <TextInput value={props.phone} onChange={(e) => props.setPhone(e.target.value)} placeholder="(555) 000-0000" />
             </div>
           </FieldControl>
         </div>
 
-        <FieldControl label={`${props.bookingType} name`} required>
-          <TextInput value={props.name} onChange={(e) => props.setName(e.target.value)} placeholder="Enter full name" />
-        </FieldControl>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <FieldControl label="Number of bags" required>
-            <NumberSelect value={props.bags} onChange={props.setBags} placeholder="Select number" />
+        <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_max-content_max-content]">
+          <FieldControl label="Passenger Name" required>
+            <TextInput value={props.name} onChange={(e) => props.setName(e.target.value)} placeholder="Enter full name" />
           </FieldControl>
-          <FieldControl label="No. of co-passengers" required>
-            <NumberSelect value={props.coPassengers} onChange={props.setCoPassengers} placeholder="Select number" />
+
+          <FieldControl label="Total Passengers" required>
+            <Counter value={props.totalPassengers} onChange={props.setTotalPassengers} min={1} label="total passengers" />
+          </FieldControl>
+
+          <FieldControl label="Number of bags" required>
+            <Counter value={props.bags} onChange={props.setBags} min={1} label="number of bags" />
           </FieldControl>
         </div>
 
         <p className="text-[12px] font-medium text-[#667085]">
-          Baggage will be delivered after flight arrival automatically.
+          {props.service === "A2D"
+            ? "Baggage will be delivered after flight arrival automatically."
+            : props.service === "D2A"
+              ? "Baggage will be collected before the flight and checked in at the airport."
+              : "Baggage will be collected and delivered between the selected addresses."}
         </p>
       </div>
     </Section>
@@ -999,66 +1320,80 @@ function BookingDetailsStep(props: {
 }
 
 interface ReviewData {
-  bookingType: string;
-  service: string;
+  bookingMode: string;
+  service: BookingService;
+  agency: string;
+  createdBy: string;
+  bookingChannel: string;
   email: string;
   phone: string;
   name: string;
   bags: string;
-  coPassengers: string;
-  groupRepresentative: string;
-  arrivalCode: string;
-  arrivalDate: string;
-  departureCode: string;
-  departureDate: string;
+  totalPassengers: string;
+  flightCode: string;
+  flightDate: string;
+  eTicket: string;
+  pnr: string;
+  travelClass: string;
   dropoff: string;
   pickup: string;
-  departureTimeSlot: string;
-  needsArrival: boolean;
-  needsDeparture: boolean;
+  pickupTimeSlot: string;
+  deliveryTimeSlot: string;
+  needsPickup: boolean;
+  needsDelivery: boolean;
 }
 
 function ReviewStep({ base, vat, discount, total, data }: { base: number; vat: number; discount: number; total: number; data: ReviewData }) {
+  const totalPassengers = Number(data.totalPassengers || 1);
   return (
     <div className="grid gap-4">
       <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
-        <h2 className="text-[16px] font-semibold text-brand">Summary</h2>
+        <h2 className="text-[16px] font-semibold text-brand">Review Booking</h2>
+        <p className="mt-1 text-[13px] font-medium text-[#667085]">
+          Review the passenger and service details before confirming the booking.
+        </p>
 
         <div className="mt-6 grid gap-5">
           <ReviewGrid>
-            <ReviewItem label="Booking Type" value={data.bookingType || "Individual"} />
-            <ReviewItem label="Baggage Service" value={data.service || "Both"} />
-            <ReviewItem label="Email Address" value={data.email || "yybouhamed@gmail.com"} />
-            <ReviewItem label="Phone Number" value={data.phone || "0586272193"} />
+            <ReviewItem label="Passenger Name" value={data.name} />
+            <ReviewItem label="Email Address" value={data.email} />
+            <ReviewItem label="Phone Number" value={data.phone} />
           </ReviewGrid>
 
           <ReviewGrid className="border-t border-dashed border-[#d5dde2] pt-5">
-            <ReviewItem label="Arrival Flight code" value={data.arrivalCode || "FF 51A4"} />
-            <ReviewItem label="Arrival Date" value={data.arrivalDate || "24, July 2025"} />
-            <ReviewItem
-              label="Drop-off location (Hotel/Address)"
-              value={data.dropoff || "7421 King Fahd Rd, Al Olaya, Riyadh 12211"}
-              span2
-            />
+            <ReviewItem label="Booking Mode" value={data.bookingMode} />
+            <ReviewItem label="Service" value={`${data.service} · ${bookingServiceLabels[data.service]}`} />
+            <ReviewItem label="Total Passengers" value={String(totalPassengers)} />
+            <ReviewItem label="Number of Bags" value={data.bags} />
           </ReviewGrid>
 
           <ReviewGrid className="border-t border-dashed border-[#d5dde2] pt-5">
-            <ReviewItem label="Departure Flight code" value={data.departureCode || "FF 51A4"} />
-            <ReviewItem label="Departure Date" value={data.departureDate || "24, July 2025"} />
-            {data.departureTimeSlot && <ReviewItem label="Time Slot" value={data.departureTimeSlot} />}
-            <ReviewItem
-              label="Pickup location (Hotel/Address)"
-              value={data.pickup || "Al Faisaliah Hotel, Olaya Street, Riyadh 12212"}
-              span2
-            />
+            <ReviewItem label="Flight Code" value={data.flightCode} />
+            <ReviewItem label="Flight Date" value={data.flightDate} />
+            <ReviewItem label="E-ticket Number" value={data.eTicket} />
+            <ReviewItem label="PNR" value={data.pnr} />
+            <ReviewItem label="Travel Class" value={data.travelClass} />
           </ReviewGrid>
 
           <ReviewGrid className="border-t border-dashed border-[#d5dde2] pt-5">
-            <ReviewItem label={`${data.bookingType || "Individual"} Name`} value={data.name || "King Khalid International Airport"} />
-            <ReviewItem label="Number of Bags" value={data.bags || "4"} />
-            <ReviewItem label="No of co-passengers" value={data.coPassengers || "12"} />
+            {data.needsPickup && <ReviewItem label="Pickup location (Hotel/Address)" value={data.pickup} span2 />}
+            {data.pickupTimeSlot && <ReviewItem label="Pickup Slot" value={data.pickupTimeSlot} span2 />}
+            {data.needsDelivery && <ReviewItem label="Delivery location (Hotel/Address)" value={data.dropoff} span2 />}
+            {data.deliveryTimeSlot && <ReviewItem label="Delivery Slot" value={data.deliveryTimeSlot} span2 />}
           </ReviewGrid>
         </div>
+      </section>
+
+      <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
+        <h2 className="text-[16px] font-semibold text-brand">Booking Source</h2>
+        <p className="mt-1 text-[13px] font-medium text-[#667085]">
+          Recorded automatically from your account — the passenger is stored separately.
+        </p>
+        <ReviewGrid className="mt-6">
+          <ReviewItem label="Agency" value={data.agency} />
+          <ReviewItem label="Created By" value={data.createdBy} />
+          <ReviewItem label="Booking Channel" value={data.bookingChannel} />
+        </ReviewGrid>
       </section>
 
       <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
@@ -1123,14 +1458,14 @@ function SarIcon({ className = "" }: { className?: string }) {
   );
 }
 
-function AcceptTermsModal({
+function ConfirmBookingModal({
   open,
   onOpenChange,
   servicePolicyAccepted,
   onServicePolicyAccepted,
   airlineInstructionsAccepted,
   onAirlineInstructionsAccepted,
-  onAccept,
+  onConfirm,
   isSubmitting,
 }: {
   open: boolean;
@@ -1139,7 +1474,7 @@ function AcceptTermsModal({
   onServicePolicyAccepted: (checked: boolean) => void;
   airlineInstructionsAccepted: boolean;
   onAirlineInstructionsAccepted: (checked: boolean) => void;
-  onAccept: () => void;
+  onConfirm: () => void;
   isSubmitting: boolean;
 }) {
   const canAccept = servicePolicyAccepted && airlineInstructionsAccepted && !isSubmitting;
@@ -1149,10 +1484,10 @@ function AcceptTermsModal({
       <DialogContent className="max-w-[760px] rounded-2xl p-0" showCloseButton>
         <DialogPanel className="p-6" scrollFade={false}>
           <div className="text-center">
-            <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-[#101828]">
-              Accept Terms & Airline Instructions
-            </h2>
-            <p className="mt-2 text-[15px] font-medium text-[#667085]">Last update: August 5, 2025</p>
+            <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-[#101828]">Confirm Booking</h2>
+            <p className="mt-2 text-[15px] font-medium text-[#667085]">
+              Are you sure you want to create this booking on behalf of the passenger?
+            </p>
           </div>
 
           <div className="mt-7 grid gap-3">
@@ -1186,12 +1521,12 @@ function AcceptTermsModal({
           <DialogClose
             render={
               <SecondaryButton type="button" className="h-10 px-5">
-                Cancel
+                Back
               </SecondaryButton>
             }
           />
-          <PrimaryButton type="button" className="h-10 px-5" disabled={!canAccept} onClick={onAccept}>
-            {isSubmitting ? "Creating…" : "Accept & Create Booking"}
+          <PrimaryButton type="button" className="h-10 px-5" disabled={!canAccept} onClick={onConfirm}>
+            {isSubmitting ? "Creating…" : "Confirm Booking"}
           </PrimaryButton>
         </DialogFooter>
       </DialogContent>

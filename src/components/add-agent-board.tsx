@@ -8,9 +8,11 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Calendar, Check, ChevronDown, Upload } from "@/icons";
+import { Alert, Check, ChevronDown, Upload } from "@/icons";
 import { VEHICLES } from "@/data";
 import { Button } from "@/components/base/button";
+import { FlowStepper } from "@/components/flow-stepper";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Radio, RadioGroup } from "@/components/ui/radio-group";
@@ -39,15 +41,20 @@ function SecondaryButton({
 function Section({
   title,
   description,
+  action,
   children,
 }: {
   title: string;
   description?: string;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="rounded-lg border border-[#d5dde2] bg-white p-5">
-      <h2 className="text-[16px] font-semibold text-brand">{title}</h2>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h2 className="text-[16px] font-semibold text-brand">{title}</h2>
+        {action}
+      </div>
       {description && <p className="mt-1 text-[13px] font-medium text-[#667085]">{description}</p>}
       <div className="mt-5">{children}</div>
     </section>
@@ -83,17 +90,7 @@ function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
 }
 
 function DateInput({ value, onChange, placeholder = "DD/MM/YYYY" }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
-  return (
-    <div className="relative">
-      <Input
-        size="lg"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-      />
-      <Calendar width={18} height={18} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
-    </div>
-  );
+  return <DatePicker value={value} onValueChange={onChange} placeholder={placeholder} ariaLabel="Date of birth" />;
 }
 
 type Option = { value: string; label: string };
@@ -144,12 +141,12 @@ function RadioPill({
 /*  Per agent-type configuration                                               */
 /* -------------------------------------------------------------------------- */
 
-type UploadKey = "license" | "visa" | "idFront" | "idBack" | "passport";
-type Step3Kind = "vehicle" | "airport" | "desk";
+export type UploadKey = "license" | "visa" | "idFront" | "idBack" | "passport";
+export type Step3Kind = "vehicle" | "airport" | "desk";
 
-const AGENT_TYPES = ["Driver", "Mover", "Check-in Desk", "Check-out Desk", "Baggage Coordinator", "Travel Agent"];
+export const AGENT_TYPES = ["Driver", "Mover", "Check-in Desk", "Check-out Desk", "Baggage Coordinator", "Travel Agent"];
 
-const AGENT_CONFIG: Record<string, { uploads: UploadKey[]; step3: Step3Kind }> = {
+export const AGENT_CONFIG: Record<string, { uploads: UploadKey[]; step3: Step3Kind }> = {
   Driver: { uploads: ["license", "visa", "idFront", "idBack", "passport"], step3: "vehicle" },
   Mover: { uploads: ["visa", "idFront", "idBack", "passport"], step3: "airport" },
   "Check-in Desk": { uploads: ["visa", "idFront", "idBack", "passport"], step3: "desk" },
@@ -158,26 +155,7 @@ const AGENT_CONFIG: Record<string, { uploads: UploadKey[]; step3: Step3Kind }> =
   "Travel Agent": { uploads: ["visa", "idFront", "idBack", "passport"], step3: "airport" },
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Stepper                                                                     */
-/* -------------------------------------------------------------------------- */
-
 const STEP_NAMES = ["Personal Information", "Upload Files", "Add Information"];
-
-function Stepper({ step }: { step: number }) {
-  return (
-    <div className="flex gap-1.5">
-      {STEP_NAMES.map((_, i) => (
-        <span
-          key={i}
-          className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
-            i < step ? "bg-brand" : "bg-[#dbeafe]"
-          }`}
-        />
-      ))}
-    </div>
-  );
-}
 
 /* -------------------------------------------------------------------------- */
 /*  Step 1 — Personal information                                              */
@@ -212,15 +190,17 @@ function ConfigWarning() {
   );
 }
 
-function PersonalInformationStep({
+export function PersonalInformationStep({
   data,
   set,
+  action,
 }: {
   data: AgentForm;
   set: <K extends keyof AgentForm>(key: K, value: AgentForm[K]) => void;
+  action?: React.ReactNode;
 }) {
   return (
-    <Section title="Let's add personal information">
+    <Section title="Let's add personal information" action={action}>
       <div className="grid gap-5">
         <div>
           <p className="mb-2 text-[14px] font-semibold text-[#667085]">Agent Type</p>
@@ -279,13 +259,13 @@ function PersonalInformationStep({
                 <select
                   value={data.phoneCode}
                   onChange={(e) => set("phoneCode", e.target.value)}
-                  className="h-10 w-full appearance-none rounded-lg bg-white pl-3 pr-8 text-[14px] font-semibold text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus:ring-2 focus:ring-brand"
+                  className="h-10 w-full appearance-none rounded-lg bg-white pl-3 pr-9 text-[14px] font-semibold text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus:ring-2 focus:ring-brand"
                 >
                   <option value="+971">+971</option>
                   <option value="+966">+966</option>
                   <option value="+20">+20</option>
                 </select>
-                <ChevronDown width={14} height={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
+                <ChevronDown width={14} height={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
               </div>
               <TextInput
                 placeholder="(555) 000-0000"
@@ -312,7 +292,7 @@ function PersonalInformationStep({
             <SelectInput
               value={data.nationality}
               onChange={(v) => set("nationality", v)}
-              placeholder="Select your nationality"
+              placeholder="Select nationality"
               options={NATIONALITIES.map((n) => ({ value: n, label: n }))}
             />
           </FieldControl>
@@ -389,7 +369,7 @@ const UPLOAD_META: Record<UploadKey, { label: string; button: string }> = {
   passport: { label: "Upload Passport", button: "Upload Passport" },
 };
 
-function UploadFilesStep({
+export function UploadFilesStep({
   uploads,
   data,
   toggle,
@@ -489,7 +469,7 @@ function VehicleStep({
           <SelectInput
             value={data.vehicle}
             onChange={(v) => set("vehicle", v)}
-            placeholder="Select Vehicle"
+            placeholder="Select vehicle"
             options={VEHICLES.map((v) => ({ value: v.plate, label: v.plate }))}
           />
         </FieldControl>
@@ -568,7 +548,7 @@ function AirportStep({
   );
 }
 
-function AddInformationStep({
+export function AddInformationStep({
   kind,
   data,
   set,
@@ -588,7 +568,7 @@ function AddInformationStep({
 /*  Board                                                                        */
 /* -------------------------------------------------------------------------- */
 
-interface AgentForm {
+export interface AgentForm {
   agentType: string;
   firstName: string;
   lastName: string;
@@ -671,8 +651,6 @@ export function AddAgentBoard() {
     }, 900);
   };
 
-  const uploadedCount = config.uploads.filter((key) => data.uploads[key]).length;
-
   if (submitted) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center" style={{ fontFamily: "var(--font-ui)" }}>
@@ -703,15 +681,11 @@ export function AddAgentBoard() {
 
   return (
     <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}>
-      {/* Header */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#eaecf0] pb-4">
-        <div>
-          <h1 className="text-[18px] font-semibold text-[#101828]">Add Agent</h1>
-          <p className="mt-1 text-[13px] font-medium text-[#667085]">
-            Step {step} of {STEP_NAMES.length} · {STEP_NAMES[step - 1]}
-          </p>
+      <div className="mb-5 flex flex-col gap-4 border-b border-[#eaecf0] pb-4 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
+          <FlowStepper step={step} stepNames={STEP_NAMES} />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
           {step === 1 ? (
             <SecondaryButton onClick={() => router.push("/agent-management")}>Dismiss</SecondaryButton>
           ) : (
@@ -723,57 +697,13 @@ export function AddAgentBoard() {
         </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <main className="min-w-0">
-          <Stepper step={step} />
-          <div className="mt-4 grid gap-4">
-            {step === 1 && <PersonalInformationStep data={data} set={set} />}
-            {step === 2 && <UploadFilesStep uploads={config.uploads} data={data} toggle={toggleUpload} />}
-            {step === 3 && <AddInformationStep kind={config.step3} data={data} set={set} />}
-          </div>
-        </main>
-
-        {/* Live summary */}
-        <aside className="h-fit rounded-lg border border-[#eaecf0] bg-white p-4">
-          <h2 className="text-[15px] font-semibold text-[#22292f]">Agent summary</h2>
-          <div className="mt-4 grid gap-2.5">
-            <SummaryRow label="Agent type" value={data.agentType} />
-            <SummaryRow label="Name" value={[data.firstName, data.lastName].filter(Boolean).join(" ")} />
-            <SummaryRow label="Phone" value={data.phone ? `${data.phoneCode} ${data.phone}` : ""} />
-            <SummaryRow label="Nationality" value={data.nationality} />
-            <SummaryRow label="Documents" value={`${uploadedCount} of ${config.uploads.length} uploaded`} />
-            {config.step3 === "vehicle" && <SummaryRow label="Shift" value={data.shift} />}
-            {config.step3 !== "vehicle" && (
-              <SummaryRow label="Airport" value={data.airport ? data.airport : ""} />
-            )}
-            {config.step3 === "desk" && (
-              <SummaryRow
-                label="Desk"
-                value={data.desk === "checkin" ? "Check-in Desk" : data.desk === "checkout" ? "Check-Out Desk" : ""}
-              />
-            )}
-          </div>
-          <div className="mt-4 rounded-lg border border-[#eaecf0] bg-[#f9fafb] p-3">
-            <p className="text-[12px] font-semibold text-[#344054]">What's next</p>
-            <p className="mt-1 text-[12px] font-medium leading-5 text-[#667085]">
-              {step < 3
-                ? "Complete each step — required fields must be filled before you can continue."
-                : "Finish assigning the agent, then add them to send their invitation."}
-            </p>
-          </div>
-        </aside>
-      </div>
-    </div>
-  );
-}
-
-function SummaryRow({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <span className="shrink-0 text-[13px] font-medium text-[#667085]">{label}</span>
-      <span className="min-w-0 text-right text-[13px] font-semibold text-[#22292f]">
-        {value || <span className="font-medium text-[#98a2b3]">—</span>}
-      </span>
+      <main className="min-w-0">
+        <div className="grid gap-4">
+          {step === 1 && <PersonalInformationStep data={data} set={set} />}
+          {step === 2 && <UploadFilesStep uploads={config.uploads} data={data} toggle={toggleUpload} />}
+          {step === 3 && <AddInformationStep kind={config.step3} data={data} set={set} />}
+        </div>
+      </main>
     </div>
   );
 }

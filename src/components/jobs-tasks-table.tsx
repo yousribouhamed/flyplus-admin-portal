@@ -111,7 +111,7 @@ export function JobsTasksTable() {
           <div className="flex h-9 w-full max-w-[460px] items-center gap-2 rounded-lg bg-white px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset">
             <Search width={16} height={16} className="text-[#98a2b3]" />
             <input
-              placeholder="Search"
+              placeholder="Search by job, booking, or assignee"
               className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
             />
           </div>
@@ -306,7 +306,7 @@ function RearrangePanel({
   onSelectMode: (mode: "add" | "separate") => void;
 }) {
   return (
-    <div className="absolute right-0 top-[calc(100%+8px)] z-20 w-full max-w-[420px] overflow-hidden rounded-lg border border-[#eaecf0] bg-white shadow-[0_8px_16px_rgba(16,24,40,0.1)]">
+    <div className="absolute right-0 top-[calc(100%+8px)] z-20 w-[480px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-[#eaecf0] bg-white shadow-[0_8px_16px_rgba(16,24,40,0.1)]">
       <RadioGroup
         value={selectedMode}
         onValueChange={(value) => onSelectMode(value as "add" | "separate")}

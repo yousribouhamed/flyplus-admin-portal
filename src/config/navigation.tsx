@@ -12,6 +12,7 @@ import {
 export type ActiveSubItem =
   // Top level
   | "Dashboard"
+  | "Profile"
   // Operations
   | "Live View"
   | "Control Tower"
@@ -19,10 +20,11 @@ export type ActiveSubItem =
   | "Agency Booking"
   | "Left Behind"
   | "Jobs & Tasks"
+  | "Failed Deliveries"
   // Configurations
   | "Airport"
   | "Airlines"
-  | "Travel Agency"
+  | "Agencies"
   | "Desks"
   | "Vehicles"
   | "Agent Management"
@@ -71,6 +73,7 @@ const operationsGroup: NavGroup = {
     { label: "Agency Booking", href: "/agency-booking" },
     { label: "Left Behind", href: "/left-behind" },
     { label: "Jobs & Tasks", href: "/jobs-tasks" },
+    { label: "Failed Deliveries", href: "/failed-deliveries" },
   ],
 };
 
@@ -81,7 +84,7 @@ const configurationsGroup: NavGroup = {
   items: [
     { label: "Airport", href: "/airport" },
     { label: "Airlines", href: "/airlines" },
-    { label: "Travel Agency", href: "/travel-agency" },
+    { label: "Agencies", href: "/travel-agency" },
     { label: "Desks", href: "/desks" },
     { label: "Vehicles", href: "/vehicles" },
     { label: "Agent Management", href: "/agent-management" },

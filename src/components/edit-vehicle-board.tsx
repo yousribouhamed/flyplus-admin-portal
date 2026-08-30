@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
+import { FlowPageHeader } from "@/components/flow-page-header";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
-import { DeleteConfirmationModal } from "@/components/delete-confirmation-modal";
+import { EditStatusActions } from "@/components/edit-status-actions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -40,7 +41,6 @@ export function EditVehicleBoard({ vehicle }: { vehicle: Vehicle }) {
   const [capacityNotes, setCapacityNotes] = useState("");
   const [agents, setAgents] = useState(agentOptions.slice(0, 2));
   const [pendingAgent, setPendingAgent] = useState<string | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const canUpdate = name.trim() && plate.trim() && type && city && capacity;
   const addAgent = () => {
@@ -52,15 +52,18 @@ export function EditVehicleBoard({ vehicle }: { vehicle: Vehicle }) {
 
   return (
     <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}>
+      <FlowPageHeader title="Edit Vehicle" actions={<><Button color="secondary" onClick={() => router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}`)}>Cancel</Button><Button disabled={!canUpdate} onClick={() => router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}`)}>Update</Button></>} />
       <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-[18px] font-semibold text-brand">Vehicle Details</h1>
-          <div className="flex items-center gap-3">
-            <div className="inline-flex rounded-lg bg-[#f2f4f7] p-0.5" aria-label="Vehicle status">
-              {(["active", "inactive"] as const).map((value) => <button key={value} type="button" onClick={() => setStatus(value)} className={`rounded-md px-3 py-1.5 text-[13px] font-semibold capitalize transition duration-100 ease-linear ${status === value ? "bg-white text-[#22292f] shadow-sm" : "text-[#667085]"}`}>{value}</button>)}
-            </div>
-            <button type="button" onClick={() => setDeleteOpen(true)} className="inline-flex h-9 items-center justify-center rounded-lg bg-[#f04438] px-3.5 text-[14px] font-semibold text-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition duration-100 ease-linear hover:brightness-95">Delete</button>
-          </div>
+          <h2 className="text-[18px] font-semibold text-brand">Vehicle Details</h2>
+          <EditStatusActions
+            status={status}
+            onStatusChange={setStatus}
+            statusLabel="Vehicle status"
+            deleteTitle="Vehicle"
+            deleteLabel={`${name} (${plate})`}
+            onDeleted={() => router.push("/vehicles")}
+          />
         </div>
         <div className="mt-6 grid max-w-[920px] gap-5 md:grid-cols-2">
           <TextField label="Vehicle Name" value={name} onChange={setName} required />
@@ -68,7 +71,7 @@ export function EditVehicleBoard({ vehicle }: { vehicle: Vehicle }) {
           <SelectField label="Vehicle Type" value={type} onChange={setType} items={vehicleTypes} required />
           <SelectField label="City" value={city} onChange={setCity} items={cities} required />
         </div>
-        <div className="mt-5 max-w-[920px]"><TextAreaField label="Notes" value={notes} onChange={setNotes} placeholder="Write here" /></div>
+        <div className="mt-5 max-w-[920px]"><TextAreaField label="Notes" value={notes} onChange={setNotes} placeholder="Add vehicle notes or operating instructions" /></div>
       </section>
 
       <section className="mt-4 rounded-xl border border-[#d5dde2] bg-white p-5">
@@ -87,8 +90,6 @@ export function EditVehicleBoard({ vehicle }: { vehicle: Vehicle }) {
       </section>
 
       <Logs />
-      <div className="mt-5 flex justify-end gap-2 border-t border-[#eaecf0] pt-4"><Button color="secondary" onClick={() => router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}`)}>Cancel</Button><Button disabled={!canUpdate} onClick={() => router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}`)}>Update</Button></div>
-      <DeleteConfirmationModal title="Vehicle" label={`${name} (${plate})`} open={deleteOpen} onOpenChange={setDeleteOpen} onDelete={() => router.push("/vehicles")} />
     </div>
   );
 }

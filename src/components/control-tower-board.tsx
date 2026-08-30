@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import type { FC, ReactNode, SVGProps } from "react";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import { Button } from "@/components/base/button";
-import { CreateFlightModal } from "@/components/create-flight-modal";
 import { ImportFlightsModal } from "@/components/import-flights-modal";
 import { TableActionsMenu } from "@/components/table-actions-menu";
 import { TablePagination } from "@/components/table-pagination";
@@ -29,6 +28,7 @@ import {
   Alert,
   Monitor,
   Plane,
+  Plus,
   Search,
   Settings,
   Shield,
@@ -219,7 +219,7 @@ export function ControlTowerBoard() {
         <div className="flex h-10 w-full max-w-[460px] items-center gap-2 rounded-lg bg-white px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset">
           <Search width={16} height={16} className="text-[#98a2b3]" />
           <input
-            placeholder="Search flight, airline or pickup"
+            placeholder="Search by flight, airline, or pickup location"
             className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
           />
         </div>
@@ -243,7 +243,9 @@ export function ControlTowerBoard() {
             Next 6 hours
           </FilterSelect>
           <ImportFlightsModal />
-          <CreateFlightModal />
+          <Button iconLeading={Plus} onClick={() => router.push("/control-tower/add")}>
+            Add Flight
+          </Button>
         </div>
       </div>
 
@@ -547,9 +549,17 @@ function CutoffRow({
   suffix: string;
 }) {
   return (
-    <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 rounded-lg bg-[#f8fafc] px-3 py-2 ring-1 ring-[#eaecf0] ring-inset">
-      <span className="text-[14px] font-semibold text-[#22292f]">{label}</span>
-      <EditableValueField value={value} onChange={onChange} suffix={suffix} ariaLabel={label} />
+    <div className="flex min-h-12 flex-nowrap items-center justify-between gap-3 rounded-lg bg-[#f8fafc] px-3 py-2 ring-1 ring-[#eaecf0] ring-inset">
+      <span className="min-w-0 truncate whitespace-nowrap text-[14px] font-semibold text-[#22292f]">
+        {label}
+      </span>
+      <EditableValueField
+        value={value}
+        onChange={onChange}
+        suffix={suffix}
+        ariaLabel={label}
+        className="w-[180px]"
+      />
     </div>
   );
 }

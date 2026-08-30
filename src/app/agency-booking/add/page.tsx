@@ -9,7 +9,7 @@ export default function AddBookingPage() {
         { label: "Dashboard", href: "/dashboard" },
         { label: "Operations", href: "/live-view" },
         { label: "Agency Booking", href: "/agency-booking" },
-        { label: "Add Booking" },
+        { label: "Create Booking" },
       ]}
     >
       <AddBookingBoard />

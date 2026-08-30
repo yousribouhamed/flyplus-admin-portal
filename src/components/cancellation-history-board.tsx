@@ -92,7 +92,7 @@ export function CancellationHistoryBoard() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by reference, customer, admin..."
+              placeholder="Search by reference, customer, or administrator"
               className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
             />
           </div>

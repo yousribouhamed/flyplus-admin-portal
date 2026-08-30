@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Tabs } from "@/components/base/tabs";
 import { StatusBadge } from "@/components/status-badge";
@@ -9,10 +9,9 @@ import { TableActionsMenu } from "@/components/table-actions-menu";
 import { TablePagination } from "@/components/table-pagination";
 import { Dialog, DialogClose, DialogContent, DialogPanel } from "@/components/ui/dialog";
 import { INCIDENTS, type Incident } from "@/data";
+import { readIncidents, writeIncidents } from "@/lib/incident-store";
 import {
   Calendar,
-  ChevronLeft,
-  ChevronRight,
   ChevronsUpDown,
   Plus,
   Search,
@@ -57,6 +56,10 @@ export function IncidentsTable() {
   const [incidents, setIncidents] = useState(() => INCIDENTS.map((incident, sourceIndex) => ({ incident, sourceIndex })));
   const [deleteTarget, setDeleteTarget] = useState<{ incident: Incident; sourceIndex: number } | null>(null);
 
+  useEffect(() => {
+    setIncidents(readIncidents().map((incident, sourceIndex) => ({ incident, sourceIndex })));
+  }, []);
+
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>
       <div>
@@ -64,11 +67,11 @@ export function IncidentsTable() {
           <div className="flex h-10 w-full max-w-[460px] items-center gap-2 rounded-lg bg-white px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset">
             <Search width={16} height={16} className="text-[#98a2b3]" />
             <input
-              placeholder="Search"
+              placeholder="Search by incident name or ID"
               className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
             />
           </div>
-          <Button iconLeading={Plus}>Add Incident</Button>
+          <Button iconLeading={Plus} onClick={() => router.push("/incidents/add")}>Add Incident</Button>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#eaecf0] pt-3">
@@ -142,7 +145,11 @@ export function IncidentsTable() {
         }}
         onDelete={() => {
           if (!deleteTarget) return;
-          setIncidents((current) => current.filter((row) => row.sourceIndex !== deleteTarget.sourceIndex));
+          setIncidents((current) => {
+            const next = current.filter((row) => row.sourceIndex !== deleteTarget.sourceIndex);
+            writeIncidents(next.map((row) => row.incident));
+            return next.map((row, sourceIndex) => ({ ...row, sourceIndex }));
+          });
           setDeleteTarget(null);
         }}
       />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -11,8 +11,6 @@ import {
   CalendarIcon,
   Filter,
   Loader2,
-  Pin,
-  PinOff,
   RotateCcw,
   Search,
   UserCheck,
@@ -207,20 +205,7 @@ export default function Page() {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilters>(defaultAdvancedFilters);
   const [draftFilters, setDraftFilters] = useState<AdvancedFilters>(defaultAdvancedFilters);
-  const [insightsPinned, setInsightsPinned] = useState(true);
   const [insightsOpen, setInsightsOpen] = useState(false);
-
-  useEffect(() => {
-    if (window.localStorage.getItem("flyplus-insights-pinned") === "false") {
-      setInsightsPinned(false);
-    }
-  }, []);
-
-  function setInsightsPinnedPersisted(pinned: boolean) {
-    setInsightsPinned(pinned);
-    window.localStorage.setItem("flyplus-insights-pinned", String(pinned));
-    if (pinned) setInsightsOpen(false);
-  }
 
   const allRows = useMemo(() => BOOKINGS.map(createBookingRow), []);
   const optionSets = useMemo(
@@ -334,65 +319,38 @@ export default function Page() {
         </label>
         <div className="flex items-center gap-2.5">
           <LiveUpdateStatus label="Booking list" />
+          <InsightsTabToggle
+            open={insightsOpen}
+            total={bookingCounts.all}
+            onClick={() => setInsightsOpen((current) => !current)}
+          />
           <Button color="secondary">
             {selectedBookings > 0 ? `Export (${selectedBookings})` : "Export"}
           </Button>
         </div>
       </div>
 
-      {insightsPinned && (
-        <section
-          className="mt-5 rounded-xl border border-[#eaecf0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
-          style={{ fontFamily: "var(--font-ui)" }}
-        >
-          <BookingInsightsPanel
-            variant="pinned"
-            insightCards={insightCards}
-            statusFilter={statusFilter}
-            setStatusFilter={setStatusFilter}
-            bookingCounts={bookingCounts}
-            quickStats={quickStats}
-            onViewAnalytics={() => router.push("/customer-booking/analytics")}
-            onTogglePinned={() => setInsightsPinnedPersisted(false)}
-          />
-        </section>
-      )}
-
-      {!insightsPinned && (
-        <div className="mt-3 border-t border-[#eaecf0] pt-3" style={{ fontFamily: "var(--font-ui)" }}>
-          <InsightsTabToggle
-            open={insightsOpen}
-            total={bookingCounts.all}
-            onClick={() => setInsightsOpen((current) => !current)}
-          />
+      <div
+        className={`grid transition-all duration-200 ease-out ${
+          insightsOpen ? "mt-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
+      >
+        <div className="overflow-hidden">
+          <section
+            className="rounded-xl border border-[#eaecf0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+            style={{ fontFamily: "var(--font-ui)" }}
+          >
+            <BookingInsightsPanel
+              insightCards={insightCards}
+              statusFilter={statusFilter}
+              setStatusFilter={setStatusFilter}
+              bookingCounts={bookingCounts}
+              quickStats={quickStats}
+              onViewAnalytics={() => router.push("/customer-booking/analytics")}
+            />
+          </section>
         </div>
-      )}
-
-      {!insightsPinned && (
-        <div
-          className={`grid transition-all duration-200 ease-out ${
-            insightsOpen ? "mt-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-          }`}
-        >
-          <div className="overflow-hidden">
-            <section
-              className="rounded-xl border border-[#eaecf0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
-              style={{ fontFamily: "var(--font-ui)" }}
-            >
-              <BookingInsightsPanel
-                variant="expanded"
-                insightCards={insightCards}
-                statusFilter={statusFilter}
-                setStatusFilter={setStatusFilter}
-                bookingCounts={bookingCounts}
-                quickStats={quickStats}
-                onViewAnalytics={() => router.push("/customer-booking/analytics")}
-                onTogglePinned={() => setInsightsPinnedPersisted(true)}
-              />
-            </section>
-          </div>
-        </div>
-      )}
+      </div>
 
       <div
         className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#eaecf0] pt-3"
@@ -494,26 +452,20 @@ function InsightsTabToggle({
 }
 
 function BookingInsightsPanel({
-  variant,
   insightCards,
   statusFilter,
   setStatusFilter,
   bookingCounts,
   quickStats,
   onViewAnalytics,
-  onTogglePinned,
 }: {
-  variant: "pinned" | "expanded";
   insightCards: BookingStatusFilter[];
   statusFilter: BookingStatusFilter;
   setStatusFilter: (value: BookingStatusFilter) => void;
   bookingCounts: Record<BookingStatusFilter, number>;
   quickStats: Array<{ label: string; value: string; detail: string }>;
   onViewAnalytics: () => void;
-  onTogglePinned: () => void;
 }) {
-  const pinned = variant === "pinned";
-
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -524,15 +476,6 @@ function BookingInsightsPanel({
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onTogglePinned}
-            title={pinned ? "Move insights into a tab to free up space" : "Pin insights to the top of the page"}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-[#475467] transition duration-100 ease-linear hover:bg-[#f2f4f7]"
-          >
-            {pinned ? <PinOff size={15} aria-hidden="true" /> : <Pin size={15} aria-hidden="true" />}
-            {pinned ? "Move to tab" : "Pin to top"}
-          </button>
           <Button color="secondary" onClick={onViewAnalytics}>
             View Analytics
           </Button>

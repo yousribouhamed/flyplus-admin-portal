@@ -1,8 +1,17 @@
 "use client";
 
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
+import { FlowPageHeader } from "@/components/flow-page-header";
+import { HelpCenterDeleteAction } from "@/components/help-center-delete-action";
 import { ChevronDown } from "@/icons";
+import type { HelpFaq } from "@/data";
 
 function PrimaryButton({
   children,
@@ -72,67 +81,176 @@ function TextArea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   );
 }
 
-function SelectButton() {
+function CategorySelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
   return (
-    <button
-      type="button"
-      className="flex h-10 items-center justify-between gap-2 rounded-lg bg-white px-3 text-left text-[14px] font-semibold text-[#98a2b3] shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear hover:bg-[#f9fafb]"
-    >
-      <span className="truncate">Select Category</span>
-      <ChevronDown width={16} height={16} className="shrink-0 text-[#98a2b3]" />
-    </button>
+    <span className="relative block">
+      <select
+        aria-label="FAQ category"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 w-full appearance-none rounded-lg bg-white px-3 pr-9 text-[14px] font-semibold text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus:ring-2 focus:ring-brand"
+      >
+        <option>General</option>
+        <option>Bookings</option>
+        <option>Baggage</option>
+        <option>Payments</option>
+        <option>Delivery</option>
+      </select>
+      <ChevronDown
+        width={16}
+        height={16}
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#667085]"
+      />
+    </span>
   );
 }
 
-function AddArabicLink() {
+function AddArabicLink({
+  isExpanded,
+  onClick,
+}: {
+  isExpanded: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
+      aria-expanded={isExpanded}
+      onClick={onClick}
       className="w-fit text-[14px] font-medium text-brand transition duration-100 ease-linear hover:brightness-90"
     >
-      + Add Arabic
+      {isExpanded ? "Remove Arabic" : "+ Add Arabic"}
     </button>
   );
 }
 
-export function AddFaqBoard() {
+export function AddFaqBoard({ faq }: { faq?: HelpFaq }) {
   const router = useRouter();
+  const returnHref = "/help-center?tab=faqs";
+  const isEdit = Boolean(faq);
+  const [category, setCategory] = useState("General");
+  const [question, setQuestion] = useState(faq?.question ?? "");
+  const [answer, setAnswer] = useState(
+    [faq?.answer, ...(faq?.bullets?.map((item) => `• ${item}`) ?? [])]
+      .filter(Boolean)
+      .join("\n"),
+  );
+  const [arabicFields, setArabicFields] = useState({
+    category: false,
+    question: false,
+    answer: false,
+  });
+  const [arabicCategory, setArabicCategory] = useState("");
+  const [arabicQuestion, setArabicQuestion] = useState("");
+  const [arabicAnswer, setArabicAnswer] = useState("");
+  const isValid = Boolean(category && question.trim() && answer.trim());
+  const toggleArabicField = (field: keyof typeof arabicFields) => {
+    setArabicFields((current) => ({ ...current, [field]: !current[field] }));
+  };
 
   return (
     <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#eaecf0] pb-4">
-        <div aria-hidden />
-        <div className="flex items-center gap-2">
-          <SecondaryButton onClick={() => router.push("/help-center")}>Dismiss</SecondaryButton>
-          <PrimaryButton onClick={() => router.push("/help-center")}>Add FAQ</PrimaryButton>
-        </div>
-      </div>
+      <FlowPageHeader
+        title={isEdit ? "Edit FAQ" : "Add FAQ"}
+        description={isEdit
+          ? "Update the question, answer, or category shown in the Help Center."
+          : "Create a searchable answer for a common customer question."}
+        actions={
+          <>
+          {isEdit && (
+            <HelpCenterDeleteAction
+              type="FAQ"
+              label={faq?.question ?? question}
+              onDeleted={() => router.push(returnHref)}
+            />
+          )}
+          <SecondaryButton onClick={() => router.push(returnHref)}>Cancel</SecondaryButton>
+          <PrimaryButton disabled={!isValid} onClick={() => router.push(returnHref)}>
+            {isEdit ? "Save Changes" : "Add FAQ"}
+          </PrimaryButton>
+          </>
+        }
+      />
 
       <section className="rounded-lg border border-[#d5dde2] bg-white p-5">
-        <h1 className="text-[18px] font-semibold text-brand">Add FAQ</h1>
-
-        <div className="mt-8 grid max-w-[780px] gap-5">
-          <p className="text-[14px] font-semibold text-[#101828]">Category (English)</p>
-
+        <div className="grid max-w-[780px] gap-5">
           <div className="grid gap-2">
             <FieldControl label="Category (English)" required>
-              <SelectButton />
+              <CategorySelect value={category} onChange={setCategory} />
             </FieldControl>
-            <AddArabicLink />
+            {arabicFields.category && (
+              <FieldControl label="Category (Arabic)">
+                <TextInput
+                  dir="rtl"
+                  aria-label="Category in Arabic"
+                  placeholder="أدخل التصنيف"
+                  value={arabicCategory}
+                  onChange={(event) => setArabicCategory(event.target.value)}
+                />
+              </FieldControl>
+            )}
+            <AddArabicLink
+              isExpanded={arabicFields.category}
+              onClick={() => toggleArabicField("category")}
+            />
           </div>
 
           <div className="grid gap-2">
             <FieldControl label="Question (English)" required>
-              <TextInput aria-label="Question in English" placeholder="Type the question" />
+              <TextInput
+                aria-label="Question in English"
+                placeholder="Enter the question customers will see"
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+              />
             </FieldControl>
-            <AddArabicLink />
+            {arabicFields.question && (
+              <FieldControl label="Question (Arabic)">
+                <TextInput
+                  dir="rtl"
+                  aria-label="Question in Arabic"
+                  placeholder="اكتب السؤال"
+                  value={arabicQuestion}
+                  onChange={(event) => setArabicQuestion(event.target.value)}
+                />
+              </FieldControl>
+            )}
+            <AddArabicLink
+              isExpanded={arabicFields.question}
+              onClick={() => toggleArabicField("question")}
+            />
           </div>
 
           <div className="grid gap-2">
             <FieldControl label="Answer (English)" required>
-              <TextArea aria-label="Answer in English" placeholder="Enter document description" />
+              <TextArea
+                aria-label="Answer in English"
+                placeholder="Enter the answer"
+                value={answer}
+                onChange={(event) => setAnswer(event.target.value)}
+              />
             </FieldControl>
-            <AddArabicLink />
+            {arabicFields.answer && (
+              <FieldControl label="Answer (Arabic)">
+                <TextArea
+                  dir="rtl"
+                  aria-label="Answer in Arabic"
+                  placeholder="أدخل الإجابة"
+                  value={arabicAnswer}
+                  onChange={(event) => setArabicAnswer(event.target.value)}
+                />
+              </FieldControl>
+            )}
+            <AddArabicLink
+              isExpanded={arabicFields.answer}
+              onClick={() => toggleArabicField("answer")}
+            />
           </div>
         </div>
       </section>

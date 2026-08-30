@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "@/icons";
+import { ChevronDown, ChevronLeft, ChevronRight } from "@/icons";
 
 type TablePaginationProps = {
   total: number;
@@ -41,17 +41,20 @@ export function TablePagination({
         </span>
         <label className="flex items-center gap-2">
           <span>Rows</span>
-          <select
-            value={pageSize}
-            onChange={(event) => onPageSizeChange?.(Number(event.target.value))}
-            disabled={!onPageSizeChange}
-            aria-label="Rows per page"
-            className="h-8 rounded-md border border-[#d0d5dd] bg-white px-2 text-[13px] font-semibold text-[#344054] outline-none disabled:cursor-default disabled:opacity-100"
-          >
-            {pageSizeOptions.map((size) => (
-              <option key={size} value={size}>{size}</option>
-            ))}
-          </select>
+          <span className="relative">
+            <select
+              value={pageSize}
+              onChange={(event) => onPageSizeChange?.(Number(event.target.value))}
+              disabled={!onPageSizeChange}
+              aria-label="Rows per page"
+              className="h-8 appearance-none rounded-md border border-[#d0d5dd] bg-white px-2 pr-8 text-[13px] font-semibold text-[#344054] outline-none disabled:cursor-default disabled:opacity-100"
+            >
+              {pageSizeOptions.map((size) => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" width={14} height={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#98a2b3]" />
+          </span>
         </label>
       </div>
 

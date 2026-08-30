@@ -16,10 +16,10 @@ export default async function ViewAgencyPage({
 
   return (
     <AppShell
-      activeSubItem="Travel Agency"
+      activeSubItem="Agencies"
       breadcrumbs={[
         { label: "Dashboard", href: "/dashboard" },
-        { label: "Travel Agency", href: "/travel-agency" },
+        { label: "Agencies", href: "/travel-agency" },
         { label: entry.agency },
       ]}
     >

@@ -7,6 +7,7 @@ import { Tabs } from "@/components/base/tabs";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import { TableActionsMenu } from "@/components/table-actions-menu";
 import { TablePagination } from "@/components/table-pagination";
+import { KNOWLEDGE_CATEGORIES, type KnowledgeCategory } from "@/components/knowledge-category-data";
 import {
   Dialog,
   DialogClose,
@@ -102,44 +103,6 @@ const activityLogs: {
   },
 ];
 
-const knowledgeCategories = [
-  {
-    name: "Product How-To Guides",
-    documents: 3,
-    color: "#4f7ee8",
-  },
-  {
-    name: "Baggage Rules",
-    documents: 5,
-    color: "#7c55e7",
-  },
-  {
-    name: "Airport Guidelines",
-    documents: 2,
-    color: "#50b4ce",
-  },
-  {
-    name: "Airline-Specific Regulations",
-    documents: 2,
-    color: "#f0a938",
-  },
-  {
-    name: "Client-Specific Policies",
-    documents: 2,
-    color: "#56b986",
-  },
-  {
-    name: "Prohibited Items",
-    documents: 1,
-    color: "#e5534b",
-  },
-  {
-    name: "Terms and Service Descriptions",
-    documents: 1,
-    color: "#5d5de6",
-  },
-];
-
 const categoryToneStyles: Record<
   KnowledgeDocument["categoryTone"],
   { background: string; text: string }
@@ -187,13 +150,12 @@ function KnowledgeStatusBadge({ status }: { status: KnowledgeDocument["status"] 
   );
 }
 
-export function KnowledgeBaseBoard() {
+export function KnowledgeBaseBoard({ initialTab = "documents" }: { initialTab?: KnowledgeTab }) {
   const router = useRouter();
-  const [selectedTab, setSelectedTab] = useState<KnowledgeTab>("documents");
+  const [selectedTab, setSelectedTab] = useState<KnowledgeTab>(initialTab);
   const [documentQuery, setDocumentQuery] = useState("");
   const [categoryQuery, setCategoryQuery] = useState("");
   const [uploadVerificationOpen, setUploadVerificationOpen] = useState(false);
-  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [deleteDocumentModalOpen, setDeleteDocumentModalOpen] = useState(false);
   const [deleteCategoryModalOpen, setDeleteCategoryModalOpen] = useState(false);
 
@@ -211,7 +173,7 @@ export function KnowledgeBaseBoard() {
 
   const filteredCategories = useMemo(() => {
     const q = categoryQuery.trim().toLowerCase();
-    return knowledgeCategories.filter((category) => !q || category.name.toLowerCase().includes(q));
+    return KNOWLEDGE_CATEGORIES.filter((category) => !q || category.name.toLowerCase().includes(q));
   }, [categoryQuery]);
 
   return (
@@ -227,7 +189,7 @@ export function KnowledgeBaseBoard() {
         <CategoryControls
           query={categoryQuery}
           setQuery={setCategoryQuery}
-          onAddCategory={() => setCategoryModalOpen(true)}
+          onAddCategory={() => router.push("/knowledge-base/categories/add")}
         />
       )}
 
@@ -254,6 +216,7 @@ export function KnowledgeBaseBoard() {
       {selectedTab === "documents" && (
         <DocumentsView
           documents={filteredDocuments}
+          onEditDocument={(index) => router.push(`/knowledge-base/documents/${index}/edit`)}
           onDeleteDocument={() => setDeleteDocumentModalOpen(true)}
         />
       )}
@@ -261,7 +224,7 @@ export function KnowledgeBaseBoard() {
       {selectedTab === "categories" && (
         <CategoriesView
           categories={filteredCategories}
-          onEditCategory={() => setCategoryModalOpen(true)}
+          onEditCategory={(category) => router.push(`/knowledge-base/categories/${category.slug}/edit`)}
           onDeleteCategory={() => setDeleteCategoryModalOpen(true)}
         />
       )}
@@ -273,7 +236,6 @@ export function KnowledgeBaseBoard() {
         onOpenChange={setUploadVerificationOpen}
         onVerified={() => router.push("/knowledge-base/upload")}
       />
-      <CategoryModal open={categoryModalOpen} onOpenChange={setCategoryModalOpen} />
       <DeleteDocumentModal
         open={deleteDocumentModalOpen}
         onOpenChange={setDeleteDocumentModalOpen}
@@ -303,7 +265,7 @@ function DocumentControls({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search Document"
+            placeholder="Search documents by title or tag"
             className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
           />
         </div>
@@ -403,73 +365,6 @@ function UploadDocumentVerificationModal({
   );
 }
 
-function CategoryModal({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [categoryName, setCategoryName] = useState("");
-  const [colorLabel, setColorLabel] = useState("#3b82f6");
-
-  useEffect(() => {
-    if (!open) return;
-
-    setCategoryName("");
-    setColorLabel("#3b82f6");
-  }, [open]);
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[460px] rounded-2xl p-0" showCloseButton>
-        <DialogPanel className="p-6" scrollFade={false}>
-          <div className="grid gap-5">
-            <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">Add Category</h2>
-
-            <div className="grid gap-5">
-              <label className="grid gap-2">
-                <span className="text-[14px] font-semibold text-[#667085]">
-                  Category Name<span className="text-[#d92d20]">*</span>
-                </span>
-                <input
-                  value={categoryName}
-                  onChange={(event) => setCategoryName(event.target.value)}
-                  placeholder="eg, Policies"
-                  className="h-10 rounded-lg bg-white px-3 text-[14px] font-medium text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear placeholder:text-[#98a2b3] focus:ring-2 focus:ring-brand"
-                />
-              </label>
-
-              <label className="grid gap-2">
-                <span className="text-[14px] font-semibold text-[#667085]">
-                  Color Label<span className="text-[#d92d20]">*</span>
-                </span>
-                <div className="flex h-10 items-center gap-3 rounded-lg bg-white px-3 shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus-within:ring-2 focus-within:ring-brand">
-                  <span
-                    className="h-7 w-14 shrink-0 rounded-md"
-                    style={{ backgroundColor: colorLabel }}
-                    aria-hidden="true"
-                  />
-                  <input
-                    value={colorLabel}
-                    onChange={(event) => setColorLabel(event.target.value)}
-                    aria-label="Color label"
-                    className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold text-[#101828] outline-none"
-                  />
-                </div>
-              </label>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <DialogClose render={<Button color="secondary" className="h-10 text-[14px]">Cancel</Button>} />
-              <Button className="h-10 text-[14px]" onClick={() => onOpenChange(false)}>Add Category</Button>
-            </div>
-          </div>
-        </DialogPanel>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function DeleteDocumentModal({
   open,
   onOpenChange,
@@ -561,9 +456,11 @@ function TrashIcon() {
 
 function DocumentsView({
   documents,
+  onEditDocument,
   onDeleteDocument,
 }: {
   documents: KnowledgeDocument[];
+  onEditDocument: (index: number) => void;
   onDeleteDocument: () => void;
 }) {
   return (
@@ -627,6 +524,7 @@ function DocumentsView({
                   <TableActionsMenu
                     label={document.title}
                     viewHref={`/knowledge-base/documents/${documentIndex}`}
+                    onEdit={() => onEditDocument(documentIndex)}
                     onDelete={onDeleteDocument}
                   />
                 </Cell>
@@ -659,7 +557,7 @@ function CategoryControls({
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search category name"
+          placeholder="Search categories"
           className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
         />
       </div>
@@ -675,8 +573,8 @@ function CategoriesView({
   onEditCategory,
   onDeleteCategory,
 }: {
-  categories: typeof knowledgeCategories;
-  onEditCategory: () => void;
+  categories: KnowledgeCategory[];
+  onEditCategory: (category: KnowledgeCategory) => void;
   onDeleteCategory: () => void;
 }) {
   return (
@@ -711,7 +609,8 @@ function CategoriesView({
 
               <TableActionsMenu
                 label={category.name}
-                onEdit={onEditCategory}
+                viewHref={`/knowledge-base/categories/${category.slug}`}
+                onEdit={() => onEditCategory(category)}
                 onDelete={onDeleteCategory}
               />
             </article>

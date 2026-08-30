@@ -42,6 +42,7 @@ export interface Booking {
   date: string;
   customer: string;
   phone: string;
+  additionalPassengers?: number;
   bags: number;
   status: StatusKey;
   organization: string;
@@ -295,6 +296,21 @@ export function getControlFlightDetail(code: string): ControlFlightDetail | unde
 
 export type DriverAvailability = "on-job" | "idle";
 
+export type LiveTaskStatus = "pending" | "in-progress" | "completed";
+
+export interface LiveJobTask {
+  id: string;
+  type: string;
+  bookingId: string;
+  bookingType: string;
+  status: LiveTaskStatus;
+}
+
+export interface LiveJob {
+  id: string;
+  tasks: LiveJobTask[];
+}
+
 export interface LiveDriver {
   id: string;
   driverId: string;
@@ -306,6 +322,7 @@ export interface LiveDriver {
   eta?: string;
   pickup?: string;
   dropoff?: string;
+  job?: LiveJob;
   lat: number;
   lng: number;
   locationLabel: string;
@@ -323,6 +340,25 @@ export const LIVE_DRIVERS: LiveDriver[] = [
     eta: "12 min",
     pickup: "Tawam Hospital",
     dropoff: "Al Ain Intl Airport",
+    job: {
+      id: "193581",
+      tasks: [
+        {
+          id: "0523",
+          type: "Pickup from customer",
+          bookingId: "470",
+          bookingType: "Door to Airport · Departure service",
+          status: "pending",
+        },
+        {
+          id: "0524",
+          type: "Delivery to airport",
+          bookingId: "470",
+          bookingType: "Door to Airport · Departure service",
+          status: "pending",
+        },
+      ],
+    },
     lat: 24.2471,
     lng: 55.709,
     locationLabel: "Tawam Roundabout",
@@ -338,6 +374,25 @@ export const LIVE_DRIVERS: LiveDriver[] = [
     eta: "5 min",
     pickup: "College of Medicine",
     dropoff: "Hilton Al Ain",
+    job: {
+      id: "193604",
+      tasks: [
+        {
+          id: "0531",
+          type: "Pickup from customer",
+          bookingId: "875042",
+          bookingType: "Door to Door · Arrival service",
+          status: "in-progress",
+        },
+        {
+          id: "0532",
+          type: "Deliver to customer",
+          bookingId: "875042",
+          bookingType: "Door to Door · Arrival service",
+          status: "pending",
+        },
+      ],
+    },
     lat: 24.2496,
     lng: 55.7061,
     locationLabel: "College of Medicine",
@@ -353,6 +408,18 @@ export const LIVE_DRIVERS: LiveDriver[] = [
     eta: "23 min",
     pickup: "Al Ain Hospital",
     dropoff: "Rotana Al Ain",
+    job: {
+      id: "193612",
+      tasks: [
+        {
+          id: "0540",
+          type: "Pickup from airport",
+          bookingId: "874998",
+          bookingType: "Airport to Door · Arrival service",
+          status: "in-progress",
+        },
+      ],
+    },
     lat: 24.2439,
     lng: 55.7038,
     locationLabel: "Al Ain Hospital",
@@ -368,6 +435,18 @@ export const LIVE_DRIVERS: LiveDriver[] = [
     eta: "18 min",
     pickup: "Escena Cafe",
     dropoff: "Al Ain Mall",
+    job: {
+      id: "193628",
+      tasks: [
+        {
+          id: "0548",
+          type: "Deliver to customer",
+          bookingId: "875077",
+          bookingType: "Door to Door · Departure service",
+          status: "pending",
+        },
+      ],
+    },
     lat: 24.2452,
     lng: 55.7142,
     locationLabel: "Al Azhar St",
@@ -409,6 +488,8 @@ export interface Incident {
   date: string;
   severity: IncidentSeverity;
   stage: IncidentStage;
+  description?: string;
+  photos?: string[];
 }
 
 export const INCIDENTS: Incident[] = [
@@ -525,6 +606,45 @@ export const VEHICLES: Vehicle[] = [
 
 export type TravelAgencyStatus = "active" | "inactive";
 
+/** How an Agency uses Fly+ services. Existing agencies default to "Travel Agency". */
+export type AgencyType = "Travel Agency" | "Service Partner";
+
+export const AGENCY_TYPES: AgencyType[] = ["Travel Agency", "Service Partner"];
+
+/** Door to Airport, Airport to Door, Door to Door. D2D carries no flight. */
+export type BookingService = "D2A" | "A2D" | "D2D";
+
+export const bookingServiceLabels: Record<BookingService, string> = {
+  D2A: "Door to Airport",
+  A2D: "Airport to Door",
+  D2D: "Door to Door",
+};
+
+/** Booking options and services available to an Agency. */
+export interface AgencyCapabilities {
+  individualBooking: boolean;
+  groupBooking: boolean;
+  d2a: boolean;
+  a2d: boolean;
+  d2d: boolean;
+}
+
+export const travelAgencyCapabilities: AgencyCapabilities = {
+  individualBooking: true,
+  groupBooking: true,
+  d2a: true,
+  a2d: true,
+  d2d: true,
+};
+
+export const servicePartnerCapabilities: AgencyCapabilities = {
+  individualBooking: true,
+  groupBooking: false,
+  d2a: true,
+  a2d: true,
+  d2d: true,
+};
+
 export interface TravelAgency {
   agency: string;
   branch: string;
@@ -532,15 +652,18 @@ export interface TravelAgency {
   city: string;
   status: TravelAgencyStatus;
   contact: string;
+  agencyType: AgencyType;
+  capabilities: AgencyCapabilities;
 }
 
 export const TRAVEL_AGENCIES: TravelAgency[] = [
-  { agency: "Horizon Travels", branch: "Sunrise District", country: "United States", city: "Riyadh", status: "active", contact: "David Chen" },
-  { agency: "Global Getaways Inc.", branch: "London Central", country: "United Kingdom", city: "Jeddah", status: "active", contact: "Fatima Al-Fassi" },
-  { agency: "Venture Expeditions", branch: "Evergreen Park", country: "Canada", city: "Dammam/Khobar", status: "inactive", contact: "John Smith" },
-  { agency: "SoloSphere Journeys", branch: "Metropolis Tower", country: "Australia", city: "Mecca", status: "active", contact: "Isabella Rossi" },
-  { agency: "Apex Adventures", branch: "Summit Peak", country: "Germany", city: "Medina", status: "active", contact: "Kenji Tanaka" },
-  { agency: "Pioneer Pathfinders", branch: "Discovery Way", country: "France", city: "Taif", status: "active", contact: "Aisha Khan" },
+  { agency: "SGS", branch: "Jeddah Operations", country: "Saudi Arabia", city: "Jeddah", status: "active", contact: "Rania Al-Harbi", agencyType: "Service Partner", capabilities: servicePartnerCapabilities },
+  { agency: "Horizon Travels", branch: "Sunrise District", country: "United States", city: "Riyadh", status: "active", contact: "David Chen", agencyType: "Travel Agency", capabilities: travelAgencyCapabilities },
+  { agency: "Global Getaways Inc.", branch: "London Central", country: "United Kingdom", city: "Jeddah", status: "active", contact: "Fatima Al-Fassi", agencyType: "Travel Agency", capabilities: travelAgencyCapabilities },
+  { agency: "Venture Expeditions", branch: "Evergreen Park", country: "Canada", city: "Dammam/Khobar", status: "inactive", contact: "John Smith", agencyType: "Travel Agency", capabilities: travelAgencyCapabilities },
+  { agency: "SoloSphere Journeys", branch: "Metropolis Tower", country: "Australia", city: "Mecca", status: "active", contact: "Isabella Rossi", agencyType: "Travel Agency", capabilities: travelAgencyCapabilities },
+  { agency: "Apex Adventures", branch: "Summit Peak", country: "Germany", city: "Medina", status: "active", contact: "Kenji Tanaka", agencyType: "Travel Agency", capabilities: travelAgencyCapabilities },
+  { agency: "Pioneer Pathfinders", branch: "Discovery Way", country: "France", city: "Taif", status: "active", contact: "Aisha Khan", agencyType: "Travel Agency", capabilities: travelAgencyCapabilities },
 ];
 
 export type DeskStatus = "active" | "inactive";
@@ -594,13 +717,41 @@ export const ACTIVITY_LOGS: ActivityLog[] = [
 
 export type AgencyBookingStatus = "active" | "inactive";
 
+/**
+ * The signed-in agent. Booking attribution (Created By User / Created By Agency)
+ * is derived from this — the agent is never asked to pick their own Agency.
+ * A real auth layer would supply this; swapping `agency` re-shapes the
+ * Create Booking flow via that Agency's capabilities.
+ */
+export const CURRENT_SESSION = {
+  agentName: "Rania Al-Harbi",
+  agency: "SGS",
+  bookingChannel: "Agency Portal",
+};
+
 export interface AgencyBooking {
-  bookingType: "Individual" | "Group";
+  /** Reference shown in the bookings table and quoted to the agency. */
+  id: string;
+  /** Individual or Group — "Group" replaces the former "Group Representative" wording. */
+  bookingMode: "Individual" | "Group";
   name: string;
-  serviceType: "Arrival" | "Departure" | "Both";
+  phone: string;
+  /** When the booking was created. */
+  bookingDate: string;
+  bookingTime: string;
+  service: BookingService;
+  /** Flight reference, or "—" for D2D which carries no flight. */
   flights: string;
+  /** Flight departure, or "—" for D2D. */
+  flightTime: string;
   status: AgencyBookingStatus;
   bags: number;
+  /** Total passengers travelling — 1 for Individual, the manifest size for Group. */
+  passengers: number;
+  /** Agency that created the booking — derived from the logged-in agent, never chosen. */
+  agency: string;
+  createdBy: string;
+  bookingChannel: string;
 }
 
 export type JobTaskStatus =
@@ -633,8 +784,14 @@ export interface JobTaskDetail {
 
 export type LeftBehindStatus = "completed" | "cancelled" | "in-progress";
 
+export interface LeftBehindBag {
+  tracerId: string;
+  imageUrl: string;
+}
+
 export interface LeftBehindRequest {
   tracerId: string;
+  passportNumber?: string;
   cost: string;
   bookingId: string;
   customer: string;
@@ -645,6 +802,7 @@ export interface LeftBehindRequest {
   airport: string;
   pickup: string;
   dropoff: string;
+  bagItems?: LeftBehindBag[];
 }
 
 export interface HelpPolicy {
@@ -655,6 +813,10 @@ export interface HelpPolicy {
   effective: string;
   created: string;
   lastModified: string;
+  sections: Array<{
+    title: string;
+    body: string;
+  }>;
 }
 
 export interface HelpFaq {
@@ -668,6 +830,23 @@ export interface HelpContact {
   value: string;
   tag: string;
   type: "email" | "phone" | "website";
+  status: "Active";
+  created: string;
+  lastModified: string;
+}
+
+export interface HelpArticle {
+  category: string;
+  title: string;
+  description: string;
+  content: string;
+  status: "Draft" | "Published" | "Archived";
+  updated: string;
+  attachments: Array<{
+    name: string;
+    size: string;
+    isActive: boolean;
+  }>;
 }
 
 export type KnowledgeDocumentStatus = "active" | "inactive";
@@ -701,10 +880,11 @@ export const BOOKINGS: Booking[] = [
     date: "15 Mar 26",
     customer: "Aaliyah Khan",
     phone: "+441632478593",
+    additionalPassengers: 2,
     bags: 2,
     status: "completed",
     organization: "Saudi Airlines",
-    service: "Arrival",
+    service: "Door to Door",
     pickup: "King Abdulaziz Intern ...",
     dropoff: "King Abdulaziz ...",
   },
@@ -714,6 +894,7 @@ export const BOOKINGS: Booking[] = [
     date: "22 Jul 24",
     customer: "Zackary Webb",
     phone: "+441632753864",
+    additionalPassengers: 0,
     bags: 5,
     status: "cancelled",
     organization: "Saudi Airlines",
@@ -727,6 +908,7 @@ export const BOOKINGS: Booking[] = [
     date: "12 Dec 26",
     customer: "Evelyn Moore",
     phone: "+441632857395",
+    additionalPassengers: 1,
     bags: 1,
     status: "pending",
     organization: "Saudi Airlines",
@@ -740,6 +922,7 @@ export const BOOKINGS: Booking[] = [
     date: "03 Jan 28",
     customer: "Aiden Hughes",
     phone: "+441632285639",
+    additionalPassengers: 3,
     bags: 12,
     status: "active",
     organization: "Saudi Airlines",
@@ -753,6 +936,7 @@ export const BOOKINGS: Booking[] = [
     date: "18 Feb 25",
     customer: "Skylar Ward",
     phone: "+441632394758",
+    additionalPassengers: 2,
     bags: 6,
     status: "delivery",
     organization: "Saudi Airlines",
@@ -766,6 +950,7 @@ export const BOOKINGS: Booking[] = [
     date: "29 Apr 29",
     customer: "Eliana Carter",
     phone: "+441632958647",
+    additionalPassengers: 0,
     bags: 9,
     status: "active",
     organization: "Saudi Airlines",
@@ -777,52 +962,106 @@ export const BOOKINGS: Booking[] = [
 
 export const AGENCY_BOOKINGS: AgencyBooking[] = [
   {
-    bookingType: "Individual",
+    id: "AB-10428",
+    bookingMode: "Individual",
     name: "Alex Thompson",
-    serviceType: "Arrival",
+    phone: "+966 50 412 8890",
+    bookingDate: "Feb 20, 2026",
+    bookingTime: "09:14 AM",
+    service: "A2D",
     flights: "FP 4582",
+    flightTime: "June 12, 2025 · 03:45",
     status: "active",
     bags: 3,
+    passengers: 1,
+    agency: "Horizon Travels",
+    createdBy: "Ayax Bader",
+    bookingChannel: "Agency Portal",
   },
   {
-    bookingType: "Group",
+    id: "AB-10431",
+    bookingMode: "Group",
     name: "Mia Williams",
-    serviceType: "Arrival",
+    phone: "+966 55 903 2210",
+    bookingDate: "Feb 20, 2026",
+    bookingTime: "11:02 AM",
+    service: "A2D",
     flights: "FP 9811",
+    flightTime: "June 13, 2025 · 07:20",
     status: "active",
     bags: 2,
+    passengers: 6,
+    agency: "Global Getaways Inc.",
+    createdBy: "Fatima Al-Fassi",
+    bookingChannel: "Agency Portal",
   },
   {
-    bookingType: "Group",
+    id: "AB-10436",
+    bookingMode: "Individual",
     name: "Ethan Martinez",
-    serviceType: "Both",
-    flights: "FP 3321/FP 3321",
+    phone: "+966 53 288 4471",
+    bookingDate: "Feb 21, 2026",
+    bookingTime: "08:35 AM",
+    service: "D2D",
+    flights: "—",
+    flightTime: "—",
     status: "inactive",
     bags: 10,
+    passengers: 1,
+    agency: "SGS",
+    createdBy: "Rania Al-Harbi",
+    bookingChannel: "Agency Portal",
   },
   {
-    bookingType: "Individual",
+    id: "AB-10440",
+    bookingMode: "Individual",
     name: "Chloe Garcia",
-    serviceType: "Departure",
+    phone: "+966 56 771 0093",
+    bookingDate: "Feb 21, 2026",
+    bookingTime: "02:47 PM",
+    service: "D2A",
     flights: "FP 1047",
+    flightTime: "June 14, 2025 · 16:10",
     status: "active",
     bags: 12,
+    passengers: 1,
+    agency: "SGS",
+    createdBy: "Rania Al-Harbi",
+    bookingChannel: "Agency Portal",
   },
   {
-    bookingType: "Individual",
+    id: "AB-10447",
+    bookingMode: "Individual",
     name: "James Rodriguez",
-    serviceType: "Departure",
+    phone: "+966 54 620 1188",
+    bookingDate: "Feb 22, 2026",
+    bookingTime: "10:19 AM",
+    service: "D2A",
     flights: "FP 7860",
+    flightTime: "June 15, 2025 · 05:55",
     status: "active",
     bags: 5,
+    passengers: 1,
+    agency: "Apex Adventures",
+    createdBy: "Kenji Tanaka",
+    bookingChannel: "Agency Portal",
   },
   {
-    bookingType: "Individual",
+    id: "AB-10452",
+    bookingMode: "Individual",
     name: "Zoe Lewis",
-    serviceType: "Departure",
-    flights: "FP 5529",
+    phone: "+966 59 334 7702",
+    bookingDate: "Feb 23, 2026",
+    bookingTime: "04:03 PM",
+    service: "D2D",
+    flights: "—",
+    flightTime: "—",
     status: "active",
     bags: 45,
+    passengers: 1,
+    agency: "SGS",
+    createdBy: "Rania Al-Harbi",
+    bookingChannel: "Agency Portal",
   },
 ];
 
@@ -902,6 +1141,7 @@ export const JOB_TASK_DETAIL: JobTaskDetail = {
 export const LEFT_BEHIND_REQUESTS: LeftBehindRequest[] = [
   {
     tracerId: "58961",
+    passportNumber: "192278507",
     cost: "TBC",
     bookingId: "875011",
     customer: "Aaliyah Khan",
@@ -912,6 +1152,10 @@ export const LEFT_BEHIND_REQUESTS: LeftBehindRequest[] = [
     airport: "King Mohamed Airport",
     pickup: "King Abdulaziz Intern ...",
     dropoff: "King Abdulaziz ...",
+    bagItems: [
+      { tracerId: "58961", imageUrl: "/bag-photo-navy.jpg" },
+      { tracerId: "58962", imageUrl: "/bag-photo-black.jpg" },
+    ],
   },
   {
     tracerId: "58961",
@@ -989,6 +1233,20 @@ export const HELP_POLICIES: HelpPolicy[] = [
     effective: "2026-01-15",
     created: "2025-06-01",
     lastModified: "2026-01-15",
+    sections: [
+      {
+        title: "Using Fly+ Services",
+        body: "Customers must provide accurate booking, passenger, flight, and baggage information. Service availability depends on the selected airport, operating hours, and the coverage available for the booking location.",
+      },
+      {
+        title: "Bookings and Payments",
+        body: "A booking is confirmed after the required details and payment have been accepted. Any changes, cancellations, or refunds are handled according to the conditions displayed for the selected service at the time of booking.",
+      },
+      {
+        title: "Customer Responsibilities",
+        body: "Customers are responsible for ensuring baggage is securely packed, correctly identified, and available at the agreed pickup point. Restricted or undeclared items may be refused in accordance with airport and carrier requirements.",
+      },
+    ],
   },
   {
     title: "Privacy Policy",
@@ -998,6 +1256,20 @@ export const HELP_POLICIES: HelpPolicy[] = [
     effective: "2026-02-01",
     created: "2025-06-01",
     lastModified: "2026-02-01",
+    sections: [
+      {
+        title: "Information We Collect",
+        body: "We collect the customer, booking, contact, flight, payment, and baggage information required to arrange and support Fly+ services. Operational events may also be recorded to provide status updates and resolve incidents.",
+      },
+      {
+        title: "How Information Is Used",
+        body: "Information is used to process bookings, coordinate airport and delivery operations, communicate service updates, provide customer support, prevent misuse, and meet legal or regulatory obligations.",
+      },
+      {
+        title: "Data Protection and Retention",
+        body: "Access to personal information is limited to authorized personnel and service providers. Records are retained only for as long as needed for operational, legal, security, and reporting purposes.",
+      },
+    ],
   },
 ];
 
@@ -1024,24 +1296,77 @@ export const HELP_CONTACTS: HelpContact[] = [
     value: "support@flyplus.com",
     tag: "Email",
     type: "email",
+    status: "Active",
+    created: "2025-06-01",
+    lastModified: "2026-03-12",
   },
   {
     title: "Phone number",
     value: "+1 (800) 555-0142",
     tag: "Phone",
     type: "phone",
+    status: "Active",
+    created: "2025-06-01",
+    lastModified: "2026-02-18",
   },
   {
     title: "Claims email",
     value: "claims@flyplus.com",
     tag: "Claims Email",
     type: "email",
+    status: "Active",
+    created: "2025-08-14",
+    lastModified: "2026-04-03",
   },
   {
     title: "Help website",
     value: "https://help.flyplus.com",
     tag: "Website / Link",
     type: "website",
+    status: "Active",
+    created: "2025-06-01",
+    lastModified: "2026-01-22",
+  },
+];
+
+export const HELP_ARTICLES: HelpArticle[] = [
+  {
+    category: "Luggage",
+    title: "Traveling with Special Baggage",
+    description:
+      "Learn how to prepare oversized, fragile, and special items for travel. Review the latest health requirements and regional regulations before your trip to avoid delays at the airport.",
+    content:
+      "Special baggage includes oversized, fragile, sporting, and mobility items that need additional handling. Confirm the airline requirements before travel, label every item clearly, and arrive early enough for inspection and acceptance. Keep supporting documents available throughout the journey.",
+    status: "Published",
+    updated: "2026-05-18",
+    attachments: [
+      { name: "special-baggage-guide.pdf", size: "2.4 MB", isActive: true },
+      { name: "restricted-items-reference.pdf", size: "1.1 MB", isActive: true },
+    ],
+  },
+  {
+    category: "Payments",
+    title: "Refunds & Cancellations",
+    description:
+      "Understand how refunds are processed, the cancellation windows for each booking type, and how to request a reschedule. Download the full policy for detailed terms.",
+    content:
+      "Refund eligibility depends on the booking status and the time remaining before service. Administrators should verify the payment reference, cancellation reason, and applicable fee before approving a request.",
+    status: "Published",
+    updated: "2026-04-30",
+    attachments: [
+      { name: "refund-and-cancellation-policy.pdf", size: "860 KB", isActive: true },
+    ],
+  },
+  {
+    category: "General",
+    title: "Airport Pickup Checklist",
+    description:
+      "A quick checklist to make your airport pickup smooth: required documents, where to meet your driver, and what to do if your flight is delayed.",
+    content:
+      "Confirm the arrival terminal, keep the booking reference ready, and check the designated meeting point before leaving the baggage hall. Report flight delays as soon as possible so the pickup slot can be reviewed.",
+    status: "Draft",
+    updated: "2026-06-02",
+    attachments: [],
   },
 ];
 
@@ -1211,5 +1536,596 @@ export const CANCELLATIONS: CancellationRecord[] = [
     refundStatus: "none",
     admin: "Wafa Idrissi",
     timestamp: "Jul 7, 2026 · 2:15 PM",
+  },
+];
+
+export type FailedDeliveryStatus = "failed-attempt" | "ready-for-pickup";
+
+export type ContactChannel = "Call" | "WhatsApp" | "SMS";
+
+export interface ContactAttempt {
+  id: number;
+  channel: ContactChannel;
+  outcome: string;
+  timestamp: string;
+  note: string;
+  attachment?: string;
+}
+
+export type TimelineCategory = "dispatch" | "driver" | "location" | "contact" | "system";
+
+export interface FailedDeliveryTimelineEntry {
+  id: number;
+  timestamp: string;
+  actor: string;
+  title: string;
+  category: TimelineCategory;
+}
+
+export interface ReturnedBag {
+  barcode: string;
+  description: string;
+  photos: number;
+}
+
+export interface BaggageReturn {
+  status: "In transit to airport" | "Returned to airport" | "Ready for collection" | "Collected";
+  returnedAt: string;
+  storageLocation: string;
+  custodyFrom: string;
+  custodyTo: string;
+  handoverAt: string;
+  bags: ReturnedBag[];
+  collectionReference: string;
+  collectionWindow: string;
+  collectionDesk: string;
+  readyForCollection: boolean;
+}
+
+export interface FailedDelivery {
+  id: string;
+  bookingId: string;
+  tracking: string;
+  passengerName: string;
+  passengerPhone: string;
+  passengerEmail: string;
+  driverId: string;
+  driverName: string;
+  driverPhone: string;
+  status: FailedDeliveryStatus;
+  attemptsMade: number;
+  attemptsAllowed: number;
+  pendingAction: string;
+  airport: string;
+  address: string;
+  timeline: FailedDeliveryTimelineEntry[];
+  contactAttempts: ContactAttempt[];
+  baggageReturn: BaggageReturn;
+}
+
+export const DRIVER_WAIT_TIMER_DEFAULT = 15;
+
+export const FAILED_DELIVERIES: FailedDelivery[] = [
+  {
+    id: "BK-2026-00481",
+    bookingId: "BK-2026-00481",
+    tracking: "TRK-998213",
+    passengerName: "Sarah Al-Mutairi",
+    passengerPhone: "+966 55 123 4567",
+    passengerEmail: "sarah.m@example.com",
+    driverId: "DR-204",
+    driverName: "Khalid Ibrahim",
+    driverPhone: "+966 55 123 4567",
+    status: "failed-attempt",
+    attemptsMade: 2,
+    attemptsAllowed: 2,
+    pendingAction: "Awaiting passenger confirmation",
+    airport: "King Abdulaziz International Airport - Terminal 1",
+    address: "King Faisal Rd, Building 12, Apt 4B, Jeddah",
+    timeline: [
+      { id: 1, timestamp: "2026-05-20 08:40", actor: "Dispatch", title: "Driver assigned", category: "dispatch" },
+      { id: 2, timestamp: "2026-05-20 09:12", actor: "Khalid Ibrahim", title: "Driver arrived at location", category: "driver" },
+      { id: 3, timestamp: "2026-05-20 09:14", actor: "Khalid Ibrahim", title: "First delivery attempt", category: "location" },
+      { id: 4, timestamp: "2026-05-20 09:14", actor: "Khalid Ibrahim", title: "Contact attempt 1 (Call)", category: "contact" },
+      { id: 5, timestamp: "2026-05-20 09:14", actor: "System", title: "Waiting period (15 min)", category: "system" },
+      { id: 6, timestamp: "2026-05-20 09:32", actor: "Khalid Ibrahim", title: "Contact attempt 2 (WhatsApp)", category: "contact" },
+      { id: 7, timestamp: "2026-05-20 09:35", actor: "System", title: "Delivery marked as failed", category: "system" },
+    ],
+    contactAttempts: [
+      {
+        id: 1,
+        channel: "Call",
+        outcome: "Passenger unreachable",
+        timestamp: "2026-05-20 09:14",
+        note: "No answer after 3 rings.",
+        attachment: "screenshot.png",
+      },
+      {
+        id: 2,
+        channel: "WhatsApp",
+        outcome: "Passenger unreachable",
+        timestamp: "2026-05-20 09:32",
+        note: "Message delivered, no reply.",
+        attachment: "screenshot.png",
+      },
+    ],
+    baggageReturn: {
+      status: "In transit to airport",
+      returnedAt: "2026-05-20 10:05",
+      storageLocation: "Left Behind Desk - Terminal 1, Shelf B12",
+      custodyFrom: "Khalid Ibrahim (DR-204)",
+      custodyTo: "Awaiting desk handover",
+      handoverAt: "Pending",
+      bags: [
+        { barcode: "BAG-1102957392", description: "Large navy suitcase", photos: 3 },
+      ],
+      collectionReference: "COL-00481",
+      collectionWindow: "Awaiting passenger confirmation",
+      collectionDesk: "Left Behind Desk - Terminal 1",
+      readyForCollection: false,
+    },
+  },
+  {
+    id: "BK-2026-00479",
+    bookingId: "BK-2026-00479",
+    tracking: "TRK-998207",
+    passengerName: "Omar Hassan",
+    passengerPhone: "+966 50 887 2231",
+    passengerEmail: "omar.hassan@example.com",
+    driverId: "DR-188",
+    driverName: "Yasmin Saleh",
+    driverPhone: "+966 50 441 8890",
+    status: "ready-for-pickup",
+    attemptsMade: 2,
+    attemptsAllowed: 2,
+    pendingAction: "Self-collection requested",
+    airport: "King Abdulaziz International Airport - Terminal 1",
+    address: "Al Rawdah District, Villa 27, Jeddah",
+    timeline: [
+      { id: 1, timestamp: "2026-05-19 14:10", actor: "Dispatch", title: "Driver assigned", category: "dispatch" },
+      { id: 2, timestamp: "2026-05-19 15:02", actor: "Yasmin Saleh", title: "Driver arrived at location", category: "driver" },
+      { id: 3, timestamp: "2026-05-19 15:04", actor: "Yasmin Saleh", title: "First delivery attempt", category: "location" },
+      { id: 4, timestamp: "2026-05-19 15:04", actor: "Yasmin Saleh", title: "Contact attempt 1 (Call)", category: "contact" },
+      { id: 5, timestamp: "2026-05-19 15:04", actor: "System", title: "Waiting period (15 min)", category: "system" },
+      { id: 6, timestamp: "2026-05-19 15:21", actor: "Yasmin Saleh", title: "Contact attempt 2 (SMS)", category: "contact" },
+      { id: 7, timestamp: "2026-05-19 16:40", actor: "Omar Hassan", title: "Self-collection requested", category: "system" },
+    ],
+    contactAttempts: [
+      {
+        id: 1,
+        channel: "Call",
+        outcome: "Passenger unreachable",
+        timestamp: "2026-05-19 15:04",
+        note: "Line busy, call not connected.",
+        attachment: "screenshot.png",
+      },
+      {
+        id: 2,
+        channel: "SMS",
+        outcome: "No reply received",
+        timestamp: "2026-05-19 15:21",
+        note: "Delivery notice sent, no response within the waiting period.",
+      },
+    ],
+    baggageReturn: {
+      status: "Ready for collection",
+      returnedAt: "2026-05-19 17:35",
+      storageLocation: "Left Behind Desk - Terminal 1, Shelf A04",
+      custodyFrom: "Yasmin Saleh (DR-188)",
+      custodyTo: "Hala Tounsi (Desk Agent)",
+      handoverAt: "2026-05-19 17:48",
+      bags: [
+        { barcode: "BAG-1102957410", description: "Medium black trolley", photos: 2 },
+        { barcode: "BAG-1102957411", description: "Cabin backpack", photos: 1 },
+      ],
+      collectionReference: "COL-00479",
+      collectionWindow: "20 May 2026, 08:00-20:00",
+      collectionDesk: "Left Behind Desk - Terminal 1",
+      readyForCollection: true,
+    },
+  },
+  {
+    id: "BK-2026-00472",
+    bookingId: "BK-2026-00472",
+    tracking: "TRK-998188",
+    passengerName: "Laila Nasser",
+    passengerPhone: "+966 53 220 7745",
+    passengerEmail: "laila.nasser@example.com",
+    driverId: "DR-211",
+    driverName: "Faisal Otaibi",
+    driverPhone: "+966 55 902 1177",
+    status: "failed-attempt",
+    attemptsMade: 2,
+    attemptsAllowed: 2,
+    pendingAction: "Awaiting passenger confirmation",
+    airport: "King Khalid International Airport - Terminal 2",
+    address: "Olaya St, Tower 3, Floor 9, Riyadh",
+    timeline: [
+      { id: 1, timestamp: "2026-05-18 11:20", actor: "Dispatch", title: "Driver assigned", category: "dispatch" },
+      { id: 2, timestamp: "2026-05-18 12:44", actor: "Faisal Otaibi", title: "Driver arrived at location", category: "driver" },
+      { id: 3, timestamp: "2026-05-18 12:46", actor: "Faisal Otaibi", title: "First delivery attempt", category: "location" },
+      { id: 4, timestamp: "2026-05-18 12:46", actor: "Faisal Otaibi", title: "Contact attempt 1 (Call)", category: "contact" },
+      { id: 5, timestamp: "2026-05-18 12:46", actor: "System", title: "Waiting period (15 min)", category: "system" },
+      { id: 6, timestamp: "2026-05-18 13:03", actor: "Faisal Otaibi", title: "Contact attempt 2 (Call)", category: "contact" },
+      { id: 7, timestamp: "2026-05-18 13:06", actor: "System", title: "Delivery marked as failed", category: "system" },
+    ],
+    contactAttempts: [
+      {
+        id: 1,
+        channel: "Call",
+        outcome: "Passenger unreachable",
+        timestamp: "2026-05-18 12:46",
+        note: "Voicemail after 4 rings.",
+        attachment: "screenshot.png",
+      },
+      {
+        id: 2,
+        channel: "Call",
+        outcome: "Passenger unreachable",
+        timestamp: "2026-05-18 13:03",
+        note: "Number switched off.",
+      },
+    ],
+    baggageReturn: {
+      status: "Returned to airport",
+      returnedAt: "2026-05-18 15:12",
+      storageLocation: "Left Behind Desk - Terminal 2, Shelf C07",
+      custodyFrom: "Faisal Otaibi (DR-211)",
+      custodyTo: "Nourah Zahrani (Desk Agent)",
+      handoverAt: "2026-05-18 15:26",
+      bags: [
+        { barcode: "BAG-1102957455", description: "Hard-shell silver case", photos: 4 },
+      ],
+      collectionReference: "COL-00472",
+      collectionWindow: "Awaiting passenger confirmation",
+      collectionDesk: "Left Behind Desk - Terminal 2",
+      readyForCollection: false,
+    },
+  },
+  {
+    id: "BK-2026-00468",
+    bookingId: "BK-2026-00468",
+    tracking: "TRK-998164",
+    passengerName: "Yusuf Rahman",
+    passengerPhone: "+966 56 118 3340",
+    passengerEmail: "yusuf.rahman@example.com",
+    driverId: "DR-197",
+    driverName: "Maha Qahtani",
+    driverPhone: "+966 54 771 6620",
+    status: "ready-for-pickup",
+    attemptsMade: 2,
+    attemptsAllowed: 2,
+    pendingAction: "Self-collection requested",
+    airport: "King Abdulaziz International Airport - Terminal 1",
+    address: "Corniche Rd, Residence 8, Apt 22, Jeddah",
+    timeline: [
+      { id: 1, timestamp: "2026-05-17 09:05", actor: "Dispatch", title: "Driver assigned", category: "dispatch" },
+      { id: 2, timestamp: "2026-05-17 10:18", actor: "Maha Qahtani", title: "Driver arrived at location", category: "driver" },
+      { id: 3, timestamp: "2026-05-17 10:20", actor: "Maha Qahtani", title: "First delivery attempt", category: "location" },
+      { id: 4, timestamp: "2026-05-17 10:20", actor: "Maha Qahtani", title: "Contact attempt 1 (WhatsApp)", category: "contact" },
+      { id: 5, timestamp: "2026-05-17 10:20", actor: "System", title: "Waiting period (15 min)", category: "system" },
+      { id: 6, timestamp: "2026-05-17 10:38", actor: "Maha Qahtani", title: "Contact attempt 2 (Call)", category: "contact" },
+      { id: 7, timestamp: "2026-05-17 12:02", actor: "Yusuf Rahman", title: "Self-collection requested", category: "system" },
+    ],
+    contactAttempts: [
+      {
+        id: 1,
+        channel: "WhatsApp",
+        outcome: "No reply received",
+        timestamp: "2026-05-17 10:20",
+        note: "Message delivered, not read.",
+        attachment: "screenshot.png",
+      },
+      {
+        id: 2,
+        channel: "Call",
+        outcome: "Passenger unreachable",
+        timestamp: "2026-05-17 10:38",
+        note: "No answer after 5 rings.",
+      },
+    ],
+    baggageReturn: {
+      status: "Ready for collection",
+      returnedAt: "2026-05-17 13:40",
+      storageLocation: "Left Behind Desk - Terminal 1, Shelf A11",
+      custodyFrom: "Maha Qahtani (DR-197)",
+      custodyTo: "Hala Tounsi (Desk Agent)",
+      handoverAt: "2026-05-17 13:55",
+      bags: [
+        { barcode: "BAG-1102957488", description: "Soft-shell duffel bag", photos: 2 },
+      ],
+      collectionReference: "COL-00468",
+      collectionWindow: "18 May 2026, 08:00-20:00",
+      collectionDesk: "Left Behind Desk - Terminal 1",
+      readyForCollection: true,
+    },
+  },
+  {
+    id: "BK-2026-00461",
+    bookingId: "BK-2026-00461",
+    tracking: "TRK-998140",
+    passengerName: "Noor Abdullah",
+    passengerPhone: "+966 59 336 9014",
+    passengerEmail: "noor.abdullah@example.com",
+    driverId: "DR-176",
+    driverName: "Tariq Shammari",
+    driverPhone: "+966 50 662 4471",
+    status: "failed-attempt",
+    attemptsMade: 2,
+    attemptsAllowed: 2,
+    pendingAction: "Awaiting passenger confirmation",
+    airport: "King Khalid International Airport - Terminal 2",
+    address: "Al Malqa District, Villa 5, Riyadh",
+    timeline: [
+      { id: 1, timestamp: "2026-05-16 16:30", actor: "Dispatch", title: "Driver assigned", category: "dispatch" },
+      { id: 2, timestamp: "2026-05-16 17:41", actor: "Tariq Shammari", title: "Driver arrived at location", category: "driver" },
+      { id: 3, timestamp: "2026-05-16 17:43", actor: "Tariq Shammari", title: "First delivery attempt", category: "location" },
+      { id: 4, timestamp: "2026-05-16 17:43", actor: "Tariq Shammari", title: "Contact attempt 1 (Call)", category: "contact" },
+      { id: 5, timestamp: "2026-05-16 17:43", actor: "System", title: "Waiting period (15 min)", category: "system" },
+      { id: 6, timestamp: "2026-05-16 18:01", actor: "Tariq Shammari", title: "Contact attempt 2 (WhatsApp)", category: "contact" },
+      { id: 7, timestamp: "2026-05-16 18:04", actor: "System", title: "Delivery marked as failed", category: "system" },
+    ],
+    contactAttempts: [
+      {
+        id: 1,
+        channel: "Call",
+        outcome: "Passenger unreachable",
+        timestamp: "2026-05-16 17:43",
+        note: "Call rejected by recipient.",
+        attachment: "screenshot.png",
+      },
+      {
+        id: 2,
+        channel: "WhatsApp",
+        outcome: "No reply received",
+        timestamp: "2026-05-16 18:01",
+        note: "Message delivered, no reply within the waiting period.",
+        attachment: "screenshot.png",
+      },
+    ],
+    baggageReturn: {
+      status: "Returned to airport",
+      returnedAt: "2026-05-16 20:15",
+      storageLocation: "Left Behind Desk - Terminal 2, Shelf C02",
+      custodyFrom: "Tariq Shammari (DR-176)",
+      custodyTo: "Nourah Zahrani (Desk Agent)",
+      handoverAt: "2026-05-16 20:31",
+      bags: [
+        { barcode: "BAG-1102957501", description: "Large grey suitcase", photos: 3 },
+        { barcode: "BAG-1102957502", description: "Golf travel bag", photos: 2 },
+      ],
+      collectionReference: "COL-00461",
+      collectionWindow: "Awaiting passenger confirmation",
+      collectionDesk: "Left Behind Desk - Terminal 2",
+      readyForCollection: false,
+    },
+  },
+  {
+    id: "BK-2026-00455",
+    bookingId: "BK-2026-00455",
+    tracking: "TRK-998119",
+    passengerName: "Hana Farouk",
+    passengerPhone: "+966 57 445 2210",
+    passengerEmail: "hana.farouk@example.com",
+    driverId: "DR-165",
+    driverName: "Bandar Harbi",
+    driverPhone: "+966 53 889 3312",
+    status: "ready-for-pickup",
+    attemptsMade: 2,
+    attemptsAllowed: 2,
+    pendingAction: "Self-collection requested",
+    airport: "King Abdulaziz International Airport - Terminal 1",
+    address: "Al Hamra District, Building 41, Apt 7, Jeddah",
+    timeline: [
+      { id: 1, timestamp: "2026-05-15 07:50", actor: "Dispatch", title: "Driver assigned", category: "dispatch" },
+      { id: 2, timestamp: "2026-05-15 08:58", actor: "Bandar Harbi", title: "Driver arrived at location", category: "driver" },
+      { id: 3, timestamp: "2026-05-15 09:00", actor: "Bandar Harbi", title: "First delivery attempt", category: "location" },
+      { id: 4, timestamp: "2026-05-15 09:00", actor: "Bandar Harbi", title: "Contact attempt 1 (Call)", category: "contact" },
+      { id: 5, timestamp: "2026-05-15 09:00", actor: "System", title: "Waiting period (15 min)", category: "system" },
+      { id: 6, timestamp: "2026-05-15 09:18", actor: "Bandar Harbi", title: "Contact attempt 2 (SMS)", category: "contact" },
+      { id: 7, timestamp: "2026-05-15 11:26", actor: "Hana Farouk", title: "Self-collection requested", category: "system" },
+    ],
+    contactAttempts: [
+      {
+        id: 1,
+        channel: "Call",
+        outcome: "Passenger unreachable",
+        timestamp: "2026-05-15 09:00",
+        note: "No answer after 3 rings.",
+        attachment: "screenshot.png",
+      },
+      {
+        id: 2,
+        channel: "SMS",
+        outcome: "No reply received",
+        timestamp: "2026-05-15 09:18",
+        note: "Delivery notice sent, no response.",
+      },
+    ],
+    baggageReturn: {
+      status: "Collected",
+      returnedAt: "2026-05-15 12:40",
+      storageLocation: "Left Behind Desk - Terminal 1, Shelf A02",
+      custodyFrom: "Bandar Harbi (DR-165)",
+      custodyTo: "Hala Tounsi (Desk Agent)",
+      handoverAt: "2026-05-15 12:55",
+      bags: [
+        { barcode: "BAG-1102957533", description: "Cabin spinner case", photos: 2 },
+      ],
+      collectionReference: "COL-00455",
+      collectionWindow: "16 May 2026, 08:00-20:00",
+      collectionDesk: "Left Behind Desk - Terminal 1",
+      readyForCollection: true,
+    },
+  },
+];
+
+/* -------------------------------------------------------------------------- */
+/*  Booking link — the customer-facing page an agency shares so passengers     */
+/*  can add their own bags before travel.                                      */
+/* -------------------------------------------------------------------------- */
+
+export interface BookingLinkBag {
+  id: string;
+  barcode: string;
+  photoUrl: string;
+  note: string;
+}
+
+export interface BookingLinkPassenger {
+  id: string;
+  name: string;
+  passport: string;
+  pnr: string;
+  hotel: string;
+  room: string;
+  bags: BookingLinkBag[];
+}
+
+export interface BookingLinkTimelineStep {
+  label: string;
+  timestamp: string;
+  state: "done" | "current" | "upcoming";
+}
+
+/**
+ * A passenger the agency registered up-front. Group links ship with a manifest,
+ * so the customer picks a name instead of re-typing details the agency already has.
+ */
+export interface BookingLinkManifestEntry {
+  id: string;
+  name: string;
+  passport: string;
+  pnr: string;
+  hotel: string;
+  room: string;
+}
+
+export interface BookingLink {
+  id: string;
+  reference: string;
+  /** Individual links are typed in from scratch; Group links resolve against the manifest. */
+  bookingMode: "Individual" | "Group";
+  agency: string;
+  groupName: string;
+  representative: string;
+  phoneMask: string;
+  emailMask: string;
+  pnr: string;
+  arrivalFlight: string;
+  departureAddress: string;
+  service: BookingService;
+  status: string;
+  estDelivery: string;
+  /** How many bags the agency expects in total — the target the customer works toward. */
+  expectedBags: number;
+  paymentDue: number;
+  paymentPaid: boolean;
+  passengers: BookingLinkPassenger[];
+  /** Empty for Individual bookings — there is nothing to pick from. */
+  manifest: BookingLinkManifestEntry[];
+  timeline: BookingLinkTimelineStep[];
+}
+
+export const BOOKING_LINKS: BookingLink[] = [
+  {
+    id: "95808",
+    reference: "#95808",
+    bookingMode: "Group",
+    agency: "Eagles Travel",
+    groupName: "Smith Family",
+    representative: "John Smith",
+    phoneMask: "•••• 323",
+    emailMask: "wa•••@gmail.com",
+    pnr: "AY2971",
+    arrivalFlight: "AA123 · 15 Aug 2026",
+    departureAddress: "Grand Hotel, 123 Main St",
+    service: "D2D",
+    status: "Delivering to customer",
+    estDelivery: "12 Mar 2026, 11:00 AM",
+    expectedBags: 8,
+    paymentDue: 480,
+    paymentPaid: false,
+    passengers: [
+      {
+        id: "p1",
+        name: "John Smith",
+        passport: "192278507",
+        pnr: "24P133",
+        hotel: "Grand Hotel",
+        room: "911",
+        bags: [
+          { id: "BAG-001", barcode: "24P133A", photoUrl: "/bag-photo-navy.jpg", note: "" },
+          { id: "BAG-002", barcode: "24P133B", photoUrl: "/bag-photo-black.jpg", note: "Fragile — glassware inside" },
+        ],
+      },
+      {
+        id: "p2",
+        name: "Sarah Smith",
+        passport: "192278508",
+        pnr: "24P134",
+        hotel: "Grand Hotel",
+        room: "911",
+        bags: [{ id: "BAG-003", barcode: "24P134A", photoUrl: "/bag-photo-red.jpg", note: "" }],
+      },
+      { id: "p3", name: "Michael Johnson", passport: "", pnr: "24P135", hotel: "Grand Hotel", room: "512", bags: [] },
+      {
+        id: "p4",
+        name: "Emily Davis",
+        passport: "192278510",
+        pnr: "24P136",
+        hotel: "Grand Hotel",
+        room: "618",
+        bags: [
+          { id: "BAG-004", barcode: "24P136A", photoUrl: "/bag-photo-black.jpg", note: "" },
+          { id: "BAG-005", barcode: "24P136B", photoUrl: "/bag-photo-navy.jpg", note: "" },
+        ],
+      },
+      { id: "p5", name: "Robert Taylor", passport: "", pnr: "24P137", hotel: "Beach Resort", room: "305", bags: [] },
+    ],
+    manifest: [
+      { id: "m1", name: "John Smith", passport: "192278507", pnr: "24P133", hotel: "Grand Hotel", room: "911" },
+      { id: "m2", name: "Sarah Smith", passport: "192278508", pnr: "24P134", hotel: "Grand Hotel", room: "911" },
+      { id: "m3", name: "Michael Johnson", passport: "192278509", pnr: "24P135", hotel: "Grand Hotel", room: "512" },
+      { id: "m4", name: "Emily Davis", passport: "192278510", pnr: "24P136", hotel: "Grand Hotel", room: "618" },
+      { id: "m5", name: "Robert Taylor", passport: "192278511", pnr: "24P137", hotel: "Beach Resort", room: "305" },
+      { id: "m6", name: "Laura Bennett", passport: "192278512", pnr: "24P138", hotel: "Grand Hotel", room: "740" },
+    ],
+    timeline: [
+      { label: "Booking confirmed", timestamp: "22 Feb 2026, 9:01 AM", state: "done" },
+      { label: "Bags collected from hotel", timestamp: "23 Feb 2026, 2:30 PM", state: "done" },
+      { label: "Checked in at airport", timestamp: "23 Feb 2026, 4:15 PM", state: "done" },
+      { label: "Out for delivery", timestamp: "Expected 12 Mar 2026, 11:00 AM", state: "current" },
+      { label: "Delivered", timestamp: "Pending", state: "upcoming" },
+    ],
+  },
+  {
+    id: "95814",
+    reference: "#95814",
+    bookingMode: "Individual",
+    agency: "Horizon Travels",
+    groupName: "Omar Hassan",
+    representative: "Omar Hassan",
+    phoneMask: "•••• 193",
+    emailMask: "om•••@gmail.com",
+    pnr: "YG2111",
+    arrivalFlight: "AH3131 · 29 Aug 2026",
+    departureAddress: "Al Faisaliah Hotel, Olaya Street, Riyadh",
+    service: "D2A",
+    status: "Awaiting bag details",
+    estDelivery: "29 Aug 2026, 08:00 AM",
+    expectedBags: 2,
+    paymentDue: 150,
+    paymentPaid: true,
+    passengers: [
+      { id: "p1", name: "Omar Hassan", passport: "", pnr: "YG2111", hotel: "Al Faisaliah Hotel", room: "", bags: [] },
+    ],
+    manifest: [],
+    timeline: [
+      { label: "Booking confirmed", timestamp: "24 Aug 2026, 6:40 PM", state: "done" },
+      { label: "Bag details submitted", timestamp: "Pending", state: "current" },
+      { label: "Bags collected from address", timestamp: "Pending", state: "upcoming" },
+      { label: "Checked in at airport", timestamp: "Pending", state: "upcoming" },
+    ],
   },
 ];

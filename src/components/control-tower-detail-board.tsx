@@ -155,7 +155,7 @@ export function ControlTowerDetailBoard({ detail }: { detail: ControlFlightDetai
               <SearchField
                 value={batchQuery}
                 onChange={setBatchQuery}
-                placeholder="Search batch ID, name, pickup point..."
+                placeholder="Search by batch ID, name, or pickup point"
               />
             </div>
           </div>
@@ -237,7 +237,7 @@ function PassengerListView({ passengers }: { passengers: FlightPassenger[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <SearchField value={query} onChange={setQuery} placeholder="Search" />
+      <SearchField value={query} onChange={setQuery} placeholder="Search by passenger name or passport" />
 
       <TableFrame minWidth={980} columns={passengerColumns} cols={passengerCols}>
         {rows.map((passenger, index) => (

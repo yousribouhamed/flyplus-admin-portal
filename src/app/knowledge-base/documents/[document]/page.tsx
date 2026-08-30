@@ -23,7 +23,7 @@ export default async function KnowledgeDocumentViewPage({
         { label: entry.title },
       ]}
     >
-      <DocumentViewBoard document={entry} />
+      <DocumentViewBoard document={entry} documentIndex={documentIndex} />
     </AppShell>
   );
 }

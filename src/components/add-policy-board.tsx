@@ -1,8 +1,18 @@
 "use client";
 
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, ChevronDown } from "@/icons";
+import { FlowPageHeader } from "@/components/flow-page-header";
+import { HelpCenterDeleteAction } from "@/components/help-center-delete-action";
+import { DatePicker } from "@/components/ui/date-picker";
+import { ChevronDown } from "@/icons";
+import type { HelpPolicy } from "@/data";
 
 function PrimaryButton({
   children,
@@ -74,62 +84,104 @@ function TextArea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   );
 }
 
-function DateInput() {
+function DateInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return <DatePicker value={value} onValueChange={onChange} ariaLabel="Effective date" />;
+}
+
+function StatusSelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
   return (
-    <div className="relative">
-      <TextInput aria-label="Effective date" defaultValue="04/03/2026" />
-      <Calendar
+    <span className="relative block">
+      <select
+        aria-label="Policy status"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 w-full appearance-none rounded-lg bg-white px-3 pr-9 text-[14px] font-semibold text-[#22292f] outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus:ring-2 focus:ring-brand"
+      >
+        <option>Draft</option>
+        <option>Published</option>
+        <option>Archived</option>
+      </select>
+      <ChevronDown
         width={16}
         height={16}
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#98a2b3]"
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#667085]"
       />
-    </div>
+    </span>
   );
 }
 
-function SelectButton({ children }: { children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      className="flex h-10 items-center justify-between gap-2 rounded-lg bg-white px-3 text-left text-[14px] font-semibold text-[#22292f] shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear hover:bg-[#f9fafb]"
-    >
-      <span className="truncate">{children}</span>
-      <ChevronDown width={16} height={16} className="shrink-0 text-[#98a2b3]" />
-    </button>
-  );
-}
-
-export function AddPolicyBoard() {
+export function AddPolicyBoard({ policy }: { policy?: HelpPolicy }) {
   const router = useRouter();
+  const returnHref = "/help-center?tab=policies";
+  const isEdit = Boolean(policy);
+  const [title, setTitle] = useState(policy?.title ?? "");
+  const [description, setDescription] = useState(policy?.description ?? "");
+  const [effectiveDate, setEffectiveDate] = useState(policy?.effective ?? "");
+  const [status, setStatus] = useState<string>(policy?.status ?? "Published");
+  const isValid = Boolean(title.trim() && effectiveDate && status);
 
   return (
     <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#eaecf0] pb-4">
-        <div aria-hidden />
-        <div className="flex items-center gap-2">
-          <SecondaryButton onClick={() => router.push("/help-center")}>Cancel</SecondaryButton>
-          <PrimaryButton onClick={() => router.push("/help-center")}>Create Policy</PrimaryButton>
-        </div>
-      </div>
+      <FlowPageHeader
+        title={isEdit ? "Edit Policy" : "Add Policy"}
+        description={isEdit
+          ? "Update the policy content, effective date, or publication status."
+          : "Add official policy information for customers."}
+        actions={
+          <>
+          {isEdit && (
+            <HelpCenterDeleteAction
+              type="Policy"
+              label={policy?.title ?? title}
+              onDeleted={() => router.push(returnHref)}
+            />
+          )}
+          <SecondaryButton onClick={() => router.push(returnHref)}>Cancel</SecondaryButton>
+          <PrimaryButton disabled={!isValid} onClick={() => router.push(returnHref)}>
+            {isEdit ? "Save Changes" : "Add Policy"}
+          </PrimaryButton>
+          </>
+        }
+      />
 
       <section className="rounded-lg border border-[#d5dde2] bg-white p-5">
-        <h1 className="text-[18px] font-semibold text-brand">Add Policy</h1>
-
-        <div className="mt-6 grid max-w-[720px] gap-5">
+        <div className="grid max-w-[720px] gap-5">
           <FieldControl label="Title" required>
-            <TextInput aria-label="Policy title" placeholder="Enter document title" />
+            <TextInput
+              aria-label="Policy title"
+              placeholder="Enter policy title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
           </FieldControl>
 
           <FieldControl label="Description">
-            <TextArea aria-label="Policy description" placeholder="Enter policy description" />
+            <TextArea
+              aria-label="Policy description"
+              placeholder="Summarize what this policy covers"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+            />
           </FieldControl>
 
           <div className="grid gap-5 md:grid-cols-2">
             <FieldControl label="Effective Date" required>
-              <DateInput />
+              <DateInput value={effectiveDate} onChange={setEffectiveDate} />
             </FieldControl>
             <FieldControl label="Status" required>
-              <SelectButton>Published</SelectButton>
+              <StatusSelect value={status} onChange={setStatus} />
             </FieldControl>
           </div>
         </div>

@@ -1,18 +1,22 @@
 "use client";
 
-import { useState, type FC, type ReactNode, type SVGProps } from "react";
+import { useEffect, useState, type FC, type ReactNode, type SVGProps } from "react";
 import { useRouter } from "next/navigation";
 import { Tabs } from "@/components/base/tabs";
 import { Button } from "@/components/base/button";
 import { StatusBadge } from "@/components/status-badge";
 import { TableActionsMenu } from "@/components/table-actions-menu";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogPanel,
-} from "@/components/ui/dialog";
-import { HELP_CONTACTS, HELP_FAQS, HELP_POLICIES, type HelpContact } from "@/data";
+  HelpCenterDeleteModal,
+  type HelpCenterDeleteTarget,
+} from "@/components/help-center-delete-action";
+import {
+  HELP_ARTICLES,
+  HELP_CONTACTS,
+  HELP_FAQS,
+  HELP_POLICIES,
+  type HelpContact,
+} from "@/data";
 import { Book, ChevronDown, Clock, Globe, Mail, Plus, Search } from "@/icons";
 
 type HelpTab = "policies" | "faqs" | "contact" | "articles";
@@ -31,33 +35,6 @@ const helpTabDescriptions: Record<HelpTab, string> = {
     "Detailed informational content with optional PDF attachments and downloadable documents.",
   contact: "Customer support contact details, working hours, and communication channels.",
 };
-
-const articles = [
-  {
-    category: "Luggage",
-    title: "Traveling with Special Baggage",
-    description:
-      "Learn how to prepare oversized, fragile, and special items for travel. Review the latest health requirements and regional regulations before your trip to avoid delays at the airport.",
-    meta: "2 PDFs · 2 active",
-    updated: "2026-05-18",
-  },
-  {
-    category: "Payments",
-    title: "Refunds & Cancellations",
-    description:
-      "Understand how refunds are processed, the cancellation windows for each booking type, and how to request a reschedule. Download the full policy for detailed terms.",
-    meta: "1 PDF · 1 active",
-    updated: "2026-04-30",
-  },
-  {
-    category: "General",
-    title: "Airport Pickup Checklist",
-    description:
-      "A quick checklist to make your airport pickup smooth: required documents, where to meet your driver, and what to do if your flight is delayed.",
-    meta: "0 PDFs",
-    updated: "2026-06-02",
-  },
-];
 
 function SearchField({ placeholder }: { placeholder: string }) {
   return (
@@ -83,7 +60,14 @@ function FilterSelect({ children }: { children: ReactNode }) {
 export function HelpCenterBoard() {
   const router = useRouter();
   const [selectedTab, setSelectedTab] = useState<HelpTab>("faqs");
-  const [deleteTarget, setDeleteTarget] = useState<{ type: string; label: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<HelpCenterDeleteTarget | null>(null);
+
+  useEffect(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    if (tabs.some((tab) => tab.id === requestedTab)) {
+      setSelectedTab(requestedTab as HelpTab);
+    }
+  }, []);
 
   const addLabel =
     selectedTab === "policies"
@@ -98,8 +82,8 @@ export function HelpCenterBoard() {
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>
       {/* Row 1: search + primary CTA */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {selectedTab === "policies" && <SearchField placeholder="Search Policies" />}
-        {selectedTab === "faqs" && <SearchField placeholder="Search FAQs .." />}
+        {selectedTab === "policies" && <SearchField placeholder="Search policies" />}
+        {selectedTab === "faqs" && <SearchField placeholder="Search FAQs" />}
         {selectedTab === "contact" && <span aria-hidden />}
         {selectedTab === "articles" && <span aria-hidden />}
         <Button
@@ -143,18 +127,31 @@ export function HelpCenterBoard() {
       </p>
 
       {selectedTab === "policies" && (
-        <PoliciesView onDelete={(label) => setDeleteTarget({ type: "Policy", label })} />
+        <PoliciesView
+          onView={(index) => router.push(`/help-center/policies/${index}#policy-logs`)}
+          onEdit={(index) => router.push(`/help-center/policies/${index}/edit`)}
+          onDelete={(label) => setDeleteTarget({ type: "Policy", label })}
+        />
       )}
       {selectedTab === "faqs" && (
-        <FaqsView onDelete={(label) => setDeleteTarget({ type: "FAQ", label })} />
+        <FaqsView
+          onEdit={(index) => router.push(`/help-center/faqs/${index}/edit`)}
+          onDelete={(label) => setDeleteTarget({ type: "FAQ", label })}
+        />
       )}
       {selectedTab === "contact" && (
-        <ContactView onDelete={(label) => setDeleteTarget({ type: "Contact & Support", label })} />
+        <ContactView
+          onEdit={(index) => router.push(`/help-center/contact/${index}/edit`)}
+          onDelete={(label) => setDeleteTarget({ type: "Contact & Support", label })}
+        />
       )}
       {selectedTab === "articles" && (
-        <ArticlesView onDelete={(label) => setDeleteTarget({ type: "Article", label })} />
+        <ArticlesView
+          onEdit={(index) => router.push(`/help-center/articles/${index}/edit`)}
+          onDelete={(label) => setDeleteTarget({ type: "Article", label })}
+        />
       )}
-      <DeleteHelpItemModal
+      <HelpCenterDeleteModal
         target={deleteTarget}
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
@@ -165,11 +162,19 @@ export function HelpCenterBoard() {
   );
 }
 
-function PoliciesView({ onDelete }: { onDelete: (label: string) => void }) {
+function PoliciesView({
+  onView,
+  onEdit,
+  onDelete,
+}: {
+  onView: (index: number) => void;
+  onEdit: (index: number) => void;
+  onDelete: (label: string) => void;
+}) {
   return (
     <>
       <div className="flex flex-col gap-3">
-        {HELP_POLICIES.map((policy) => (
+        {HELP_POLICIES.map((policy, index) => (
           <article
             key={policy.title}
             className="relative rounded-xl border border-[#eaecf0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
@@ -183,7 +188,12 @@ function PoliciesView({ onDelete }: { onDelete: (label: string) => void }) {
                   {policy.version}
                 </span>
               </div>
-              <TableActionsMenu label={policy.title} onDelete={() => onDelete(policy.title)} />
+              <TableActionsMenu
+                label={policy.title}
+                viewHref={`/help-center/policies/${index}`}
+                onEdit={() => onEdit(index)}
+                onDelete={() => onDelete(policy.title)}
+              />
             </div>
 
             <p className="mt-3 text-[14px] font-medium text-[#667085]">{policy.description}</p>
@@ -191,7 +201,11 @@ function PoliciesView({ onDelete }: { onDelete: (label: string) => void }) {
               <span>Effective: {policy.effective}</span>
               <span>Created: {policy.created}</span>
               <span>Last modified: {policy.lastModified}</span>
-              <button className="inline-flex items-center gap-1.5 font-semibold text-[#22292f]">
+              <button
+                type="button"
+                onClick={() => onView(index)}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#22292f] transition duration-100 ease-linear hover:text-brand"
+              >
                 <Clock width={14} height={14} />
                 View logs
               </button>
@@ -203,13 +217,19 @@ function PoliciesView({ onDelete }: { onDelete: (label: string) => void }) {
   );
 }
 
-function FaqsView({ onDelete }: { onDelete: (label: string) => void }) {
+function FaqsView({
+  onEdit,
+  onDelete,
+}: {
+  onEdit: (index: number) => void;
+  onDelete: (label: string) => void;
+}) {
   const [expandedQuestion, setExpandedQuestion] = useState(HELP_FAQS[0]?.question ?? "");
 
   return (
     <>
       <div className="flex flex-col gap-3">
-        {HELP_FAQS.map((faq) => (
+        {HELP_FAQS.map((faq, index) => (
           <FaqCard
             key={faq.question}
             faq={faq}
@@ -217,6 +237,7 @@ function FaqsView({ onDelete }: { onDelete: (label: string) => void }) {
             onToggleExpanded={() =>
               setExpandedQuestion((current) => (current === faq.question ? "" : faq.question))
             }
+            onEdit={() => onEdit(index)}
             onDelete={() => onDelete(faq.question)}
           />
         ))}
@@ -229,11 +250,13 @@ function FaqCard({
   faq,
   isExpanded,
   onToggleExpanded,
+  onEdit,
   onDelete,
 }: {
   faq: (typeof HELP_FAQS)[number];
   isExpanded: boolean;
   onToggleExpanded: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -245,7 +268,12 @@ function FaqCard({
         </h2>
 
         <div className="flex shrink-0 items-center gap-1">
-          <TableActionsMenu label={faq.question} onDelete={onDelete} />
+          <TableActionsMenu
+            label={faq.question}
+            hideView
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
           <button
             aria-expanded={isExpanded}
             aria-label={isExpanded ? "Collapse FAQ" : "Expand FAQ"}
@@ -277,68 +305,24 @@ function FaqCard({
   );
 }
 
-function DeleteHelpItemModal({
-  target,
-  open,
-  onOpenChange,
+function ContactView({
+  onEdit,
+  onDelete,
 }: {
-  target: { type: string; label: string } | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onEdit: (index: number) => void;
+  onDelete: (label: string) => void;
 }) {
-  const type = target?.type ?? "Item";
-  const label = target?.label ?? "";
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[460px] rounded-2xl p-0" showCloseButton>
-        <DialogPanel className="p-6" scrollFade={false}>
-          <div className="grid gap-5">
-            <span className="grid size-12 place-items-center rounded-xl border border-[#d0d5dd] bg-white text-[#e11d25] shadow-[0_1px_2px_rgba(16,24,40,0.08)]">
-              <TrashIcon />
-            </span>
-
-            <div>
-              <h2 className="text-[19px] font-semibold leading-tight text-[#101828]">Delete {type}</h2>
-              <p className="mt-2 text-[15px] font-medium leading-6 text-[#525252]">
-                Are you sure you want to delete <span className="font-semibold">“{label}”</span>? This action cannot be undone
-              </p>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <DialogClose render={<Button color="secondary" className="h-10 text-[14px]">Cancel</Button>} />
-              <Button
-                color="primary"
-                className="h-10 bg-[#e11d25] text-[14px] shadow-[inset_0_0_0_1px_rgba(127,29,29,0.35)] hover:brightness-95"
-                onClick={() => onOpenChange(false)}
-              >
-                Delete
-              </Button>
-            </div>
-          </div>
-        </DialogPanel>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M3 6h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M8 6V4.8C8 3.8 8.8 3 9.8 3h4.4C15.2 3 16 3.8 16 4.8V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M19 6 18.2 19.1A2 2 0 0 1 16.2 21H7.8A2 2 0 0 1 5.8 19.1L5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M10 11v5M14 11v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ContactView({ onDelete }: { onDelete: (label: string) => void }) {
   return (
     <>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {HELP_CONTACTS.map((contact) => (
-          <ContactCard key={contact.title} contact={contact} onDelete={() => onDelete(contact.title)} />
+        {HELP_CONTACTS.map((contact, index) => (
+          <ContactCard
+            key={contact.title}
+            contact={contact}
+            viewHref={`/help-center/contact/${index}`}
+            onEdit={() => onEdit(index)}
+            onDelete={() => onDelete(contact.title)}
+          />
         ))}
       </div>
     </>
@@ -347,9 +331,13 @@ function ContactView({ onDelete }: { onDelete: (label: string) => void }) {
 
 function ContactCard({
   contact,
+  viewHref,
+  onEdit,
   onDelete,
 }: {
   contact: HelpContact;
+  viewHref: string;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   const Icon = contactIcon[contact.type];
@@ -368,16 +356,34 @@ function ContactCard({
       </div>
 
       <div className="absolute right-3 top-3">
-        <TableActionsMenu label={contact.title} onDelete={onDelete} />
+        <TableActionsMenu
+          label={contact.title}
+          viewHref={viewHref}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
       </div>
     </article>
   );
 }
 
-function ArticlesView({ onDelete }: { onDelete: (label: string) => void }) {
+function ArticlesView({
+  onEdit,
+  onDelete,
+}: {
+  onEdit: (index: number) => void;
+  onDelete: (label: string) => void;
+}) {
   return (
     <div className="flex flex-col gap-3">
-      {articles.map((article) => (
+      {HELP_ARTICLES.map((article, index) => {
+        const activeAttachments = article.attachments.filter((attachment) => attachment.isActive).length;
+        const attachmentMeta =
+          article.attachments.length === 0
+            ? "0 PDFs"
+            : `${article.attachments.length} PDF${article.attachments.length === 1 ? "" : "s"} · ${activeAttachments} active`;
+
+        return (
         <article
           key={article.title}
           className="rounded-xl border border-[#eaecf0] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
@@ -394,13 +400,19 @@ function ArticlesView({ onDelete }: { onDelete: (label: string) => void }) {
                 {article.description}
               </p>
               <p className="mt-4 text-[14px] font-medium text-[#667085]">
-                {article.meta} · Updated {article.updated}
+                {attachmentMeta} · Updated {article.updated}
               </p>
             </div>
-            <TableActionsMenu label={article.title} onDelete={() => onDelete(article.title)} />
+            <TableActionsMenu
+              label={article.title}
+              viewHref={`/help-center/articles/${index}`}
+              onEdit={() => onEdit(index)}
+              onDelete={() => onDelete(article.title)}
+            />
           </div>
         </article>
-      ))}
+        );
+      })}
     </div>
   );
 }

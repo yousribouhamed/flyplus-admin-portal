@@ -23,6 +23,8 @@ export interface BookingRow {
   pnr: string;
   ticketNumber: string;
   customerEmail: string;
+  additionalPassengers: number;
+  totalPassengers: number;
   flight: {
     airline: string;
     flightNumber: string;
@@ -34,6 +36,8 @@ export interface BookingRow {
   selectedServiceSlot: string;
   selectedServiceSlots: string[];
   displayLocation: string;
+  pickupLocation: string | null;
+  dropoffLocation: string | null;
   pickupCity: string;
   dropoffCity: string;
   paymentStatus: PaymentStatus;
@@ -99,11 +103,32 @@ function getSelectedServiceSlots(booking: Booking, index: number) {
   return [primarySlot, ...additionalPickupTimes.map((time) => `Pickup ${time}`)];
 }
 
-function getDisplayLocation(booking: Booking) {
-  if (booking.service === "Door to Door") return "King Abdulaziz Intl → Jeddah Corniche";
-  return booking.service === "Arrival"
-    ? "King Abdulaziz Intl, Jeddah"
-    : "Jeddah Corniche, Jeddah";
+const hotelLocations = [
+  "Shangri-La Jeddah, Jeddah",
+  "The Ritz-Carlton, Jeddah",
+  "Movenpick Hotel City Star, Jeddah",
+  "Hilton Jeddah, Jeddah",
+];
+
+function getBookingLocations(booking: Booking, index: number) {
+  if (booking.service === "Door to Door") {
+    return {
+      pickupLocation: hotelLocations[index % hotelLocations.length],
+      dropoffLocation: "Al Hamra District, Jeddah",
+    };
+  }
+
+  if (booking.service === "Arrival") {
+    return {
+      pickupLocation: hotelLocations[index % hotelLocations.length],
+      dropoffLocation: null,
+    };
+  }
+
+  return {
+    pickupLocation: null,
+    dropoffLocation: "King Abdulaziz International Airport, Jeddah",
+  };
 }
 
 function getPaymentStatus(booking: Booking): PaymentStatus {
@@ -132,6 +157,8 @@ export function createBookingRow(booking: Booking, index: number): BookingRow {
   const customerEmail = getEmail(booking.customer);
   const bookingTimestamp = getBookingTimestamp(booking);
   const selectedServiceSlots = getSelectedServiceSlots(booking, index);
+  const locations = getBookingLocations(booking, index);
+  const additionalPassengers = Math.max(0, Math.trunc(booking.additionalPassengers ?? 0));
   const row: Omit<BookingRow, "searchText"> = {
     booking,
     key: `${booking.id}-${booking.customer}-${index}`,
@@ -140,6 +167,8 @@ export function createBookingRow(booking: Booking, index: number): BookingRow {
     pnr,
     ticketNumber,
     customerEmail,
+    additionalPassengers,
+    totalPassengers: 1 + additionalPassengers,
     flight: {
       ...flight,
       departureAirport,
@@ -148,7 +177,8 @@ export function createBookingRow(booking: Booking, index: number): BookingRow {
     serviceType,
     selectedServiceSlot: selectedServiceSlots[0],
     selectedServiceSlots,
-    displayLocation: getDisplayLocation(booking),
+    displayLocation: [locations.pickupLocation, locations.dropoffLocation].filter(Boolean).join(" · "),
+    ...locations,
     pickupCity: "Jeddah",
     dropoffCity: index % 2 === 0 ? "Riyadh" : "Jeddah",
     paymentStatus: getPaymentStatus(booking),
@@ -168,6 +198,8 @@ export function createBookingRow(booking: Booking, index: number): BookingRow {
         booking.customer,
         booking.phone,
         customerEmail,
+        row.additionalPassengers,
+        row.totalPassengers,
         flight.airline,
         flight.flightNumber,
         departureAirport,

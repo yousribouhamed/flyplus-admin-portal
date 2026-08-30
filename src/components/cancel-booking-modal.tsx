@@ -44,7 +44,7 @@ const eligibilityTone: Record<RefundEligibility, StatusBadgeTone> = {
   none: "Critical",
 };
 
-function SarIcon({ className = "" }: { className?: string }) {
+export function SarIcon({ className = "" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 67 75" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="SAR">
       <path d="M39.0264 10.8058C41.8394 7.64808 43.5682 6.23042 46.9637 4.43809V57.0198L39.0264 58.66V10.8058Z" fill="currentColor" />
@@ -57,7 +57,7 @@ function SarIcon({ className = "" }: { className?: string }) {
   );
 }
 
-function Money({ amount, className = "" }: { amount: number; className?: string }) {
+export function Money({ amount, className = "" }: { amount: number; className?: string }) {
   return (
     <span className={`inline-flex items-center gap-1 font-semibold text-[#101828] ${className}`}>
       <SarIcon className="h-3.5 w-3" />
@@ -66,7 +66,7 @@ function Money({ amount, className = "" }: { amount: number; className?: string 
   );
 }
 
-function RadioRow({
+export function RadioRow({
   selected,
   disabled,
   onSelect,

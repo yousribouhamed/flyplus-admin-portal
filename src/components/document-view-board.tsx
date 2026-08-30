@@ -96,7 +96,13 @@ function FileAttachment({ name }: { name: string }) {
   );
 }
 
-export function DocumentViewBoard({ document }: { document: KnowledgeDocument }) {
+export function DocumentViewBoard({
+  document,
+  documentIndex,
+}: {
+  document: KnowledgeDocument;
+  documentIndex: number;
+}) {
   const router = useRouter();
   const tone = categoryToneStyles[document.categoryTone];
 
@@ -130,7 +136,11 @@ export function DocumentViewBoard({ document }: { document: KnowledgeDocument })
             </div>
           </div>
 
-          <PrimaryButton onClick={() => router.push("/knowledge-base/upload")}>Edit Document</PrimaryButton>
+          <PrimaryButton
+            onClick={() => router.push(`/knowledge-base/documents/${documentIndex}/edit`)}
+          >
+            Edit Document
+          </PrimaryButton>
         </div>
 
         <div className="mt-8 grid min-h-[520px] place-items-center rounded-lg border border-dashed border-[#cfd8e3] bg-[#fbfcfd] text-[14px] font-semibold text-[#7890a5]">

@@ -1,12 +1,30 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { BriefcaseBusiness, ClipboardList, PlaneTakeoff } from "lucide-react";
 import { Tabs } from "@/components/base/tabs";
-import { LiveUpdateStatus, UpdatedValue } from "@/components/live-update-status";
-import { LIVE_DRIVERS, type DriverAvailability, type LiveDriver } from "@/data";
+import { LiveUpdateStatus } from "@/components/live-update-status";
+import {
+  LIVE_DRIVERS,
+  type DriverAvailability,
+  type LiveDriver,
+  type LiveTaskStatus,
+} from "@/data";
 import { Search } from "@/icons";
 
 type SearchBy = "driver" | "booking";
+
+const TASK_STATUS_STYLES: Record<LiveTaskStatus, string> = {
+  pending: "bg-[#fef3c7] text-[#92400e]",
+  "in-progress": "bg-[#ccfbf1] text-[#115e59]",
+  completed: "bg-[#dcfce7] text-[#166534]",
+};
+
+const TASK_STATUS_LABELS: Record<LiveTaskStatus, string> = {
+  pending: "Pending",
+  "in-progress": "In progress",
+  completed: "Completed",
+};
 
 function EmptyState() {
   return (
@@ -80,20 +98,59 @@ function DriverCard({
         </p>
 
         {isOnJob ? (
-          <div className="mt-2 flex flex-col gap-1.5 rounded-lg bg-[#f9fafb] p-2.5">
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="font-semibold text-[#344054]">
-                Booking #{driver.bookingId}
+          <div className="mt-2.5 border-t border-[#eaecf0] pt-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <BriefcaseBusiness className="size-3.5 shrink-0 text-[#475467]" aria-hidden="true" />
+                <span className="truncate text-[12px] font-semibold text-[#344054]">
+                  Job #{driver.job?.id ?? "—"}
+                </span>
+              </div>
+              <span className="shrink-0 text-[11px] font-medium text-[#667085]">
+                {driver.job?.tasks.length ?? 0} {(driver.job?.tasks.length ?? 0) === 1 ? "task" : "tasks"}
               </span>
-              <UpdatedValue>ETA {driver.eta}</UpdatedValue>
             </div>
-            <div className="flex items-center gap-1.5 text-[12px] text-[#667085]">
-              <span className="size-1.5 rounded-full bg-[#12b76a]" />
-              <span className="truncate">{driver.pickup}</span>
-              <span className="text-[#d0d5dd]">→</span>
-              <span className="size-1.5 rounded-full bg-[#f04438]" />
-              <span className="truncate">{driver.dropoff}</span>
-            </div>
+
+            <ol className="mt-2 space-y-0">
+              {driver.job?.tasks.map((task, index) => (
+                <li
+                  key={`${driver.id}-${task.id}`}
+                  className={`relative grid grid-cols-[22px_minmax(0,1fr)] gap-2.5 ${
+                    index < driver.job!.tasks.length - 1 ? "pb-3" : ""
+                  }`}
+                >
+                  {index < driver.job!.tasks.length - 1 && (
+                    <span className="absolute left-[10px] top-5 h-[calc(100%-12px)] w-px bg-[#d0d5dd]" aria-hidden="true" />
+                  )}
+                  <span className="relative z-10 grid size-[22px] place-items-center rounded-full bg-[#eff8ff] text-[10px] font-bold text-brand">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[12px] font-semibold text-[#101828]">{task.type}</p>
+                        <p className="mt-0.5 text-[10px] font-medium text-[#667085]">Task #{task.id}</p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${TASK_STATUS_STYLES[task.status]}`}>
+                        {TASK_STATUS_LABELS[task.status]}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex min-w-0 items-start gap-1.5 text-[11px] text-[#475467]">
+                      {index === driver.job!.tasks.length - 1 ? (
+                        <PlaneTakeoff className="mt-px size-3 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <ClipboardList className="mt-px size-3 shrink-0" aria-hidden="true" />
+                      )}
+                      <p className="min-w-0 leading-4">
+                        <span className="font-semibold text-[#344054]">Booking #{task.bookingId}</span>
+                        <span className="text-[#98a2b3]"> · </span>
+                        <span>{task.bookingType}</span>
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         ) : (
           <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[#667085]">
@@ -279,7 +336,11 @@ export function LiveViewBoard() {
       return searchBy === "driver"
         ? d.driverId.toLowerCase().includes(q) ||
             d.name.toLowerCase().includes(q)
-        : (d.bookingId ?? "").toLowerCase().includes(q);
+        : (d.bookingId ?? "").toLowerCase().includes(q) ||
+            (d.job?.id ?? "").toLowerCase().includes(q) ||
+            (d.job?.tasks ?? []).some((task) =>
+              task.bookingId.toLowerCase().includes(q),
+            );
     });
   }, [tab, query, searchBy]);
 
@@ -328,7 +389,7 @@ export function LiveViewBoard() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search here"
+            placeholder={searchBy === "driver" ? "Enter driver ID or name" : "Enter booking or job ID"}
             className="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-[#98a2b3]"
           />
         </div>

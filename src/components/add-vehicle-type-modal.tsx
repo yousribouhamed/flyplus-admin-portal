@@ -69,7 +69,7 @@ export function AddVehicleTypeModal({
                 size="lg"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="eg. Extra Large Van"
+                placeholder="e.g., Extra-large van"
               />
             </Field>
 
@@ -83,7 +83,7 @@ export function AddVehicleTypeModal({
                 min={0}
                 value={capacity}
                 onChange={(e) => setCapacity(e.target.value)}
-                placeholder="eg. 12"
+                placeholder="e.g., 12"
               />
             </Field>
 

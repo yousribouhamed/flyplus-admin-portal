@@ -57,7 +57,7 @@ export function VehiclesBoard() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Vehicle .."
+            placeholder="Search by vehicle name, plate, or city"
             className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
           />
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
@@ -78,13 +79,16 @@ function LastActivePill({ value }: { value: string }) {
 }
 
 function AgentDetails({ agent }: { agent: Agent }) {
+  const router = useRouter();
   const isPending = agent.status === "pending";
   return (
     <InfoCard
       title={<><span>Agent Details</span>{isPending && <PendingInviteBanner />}</>}
       action={
         <div className="flex flex-wrap items-center gap-3">
-          <Button>Edit</Button>
+          <Button onClick={() => router.push(`/agent-management/${encodeURIComponent(agent.id)}/edit`)}>
+            Edit
+          </Button>
         </div>
       }
     >

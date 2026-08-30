@@ -1,6 +1,7 @@
 "use client";
 
 import { Input as InputPrimitive } from "@base-ui/react/input";
+import { CalendarDaysIcon } from "lucide-react";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,8 @@ export function Input({
       "[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none [&::-webkit-search-results-button]:appearance-none [&::-webkit-search-results-decoration]:appearance-none",
     props.type === "file" &&
       "text-muted-foreground file:me-3 file:bg-transparent file:font-medium file:text-foreground file:text-sm",
+    props.type === "date" &&
+      "pe-10 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0",
   );
 
   return (
@@ -59,6 +62,12 @@ export function Input({
           size={typeof size === "number" ? size : undefined}
           style={style}
           {...props}
+        />
+      )}
+      {props.type === "date" && (
+        <CalendarDaysIcon
+          aria-hidden="true"
+          className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
         />
       )}
     </span>

@@ -66,7 +66,7 @@ export function DesksBoard() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search"
+            placeholder="Search by desk name or airport"
             className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
           />
         </div>
@@ -116,9 +116,11 @@ export function DesksBoard() {
                   No desks match your filters.
                 </div>
               ) : (
-                desks.map((desk, index) => (
+                desks.map((desk, index) => {
+                  const deskIndex = DESKS.indexOf(desk);
+                  return (
                   <div
-                    key={index}
+                    key={`${deskIndex}-${desk.name}`}
                     className={`grid w-full ${COLS} items-center transition duration-100 ease-linear hover:bg-[#fcfcfd] ${
                       index !== desks.length - 1 ? "border-b border-[#d5dde2]" : ""
                     }`}
@@ -135,10 +137,11 @@ export function DesksBoard() {
                       <DeskStatusBadge status={desk.status} />
                     </Cell>
                     <Cell>
-                      <TableActionsMenu label={desk.name} viewHref={`/desks/${index}`} onDelete={() => setDeleteTarget(desk.name)} />
+                      <TableActionsMenu label={desk.name} viewHref={`/desks/${deskIndex}`} onEdit={() => router.push(`/desks/${deskIndex}/edit`)} onDelete={() => setDeleteTarget(desk.name)} />
                     </Cell>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

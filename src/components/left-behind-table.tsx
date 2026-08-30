@@ -36,7 +36,7 @@ const leftBehindStatusMeta: Record<
 > = {
   completed: { label: "Completed", tone: "Delivered" },
   cancelled: { label: "Cancelled", tone: "Delivery Failed" },
-  "in-progress": { label: "In Progress", tone: "Bag Details Required" },
+  "in-progress": { label: "Waiting for pickup", tone: "Pending" },
 };
 
 type ServiceStatusFilter = LeftBehindRequest["status"] | "all";
@@ -44,7 +44,7 @@ type ServiceStatusFilter = LeftBehindRequest["status"] | "all";
 const serviceStatusTabs: Array<{ id: ServiceStatusFilter; label: string }> = [
   { id: "all", label: "All" },
   { id: "completed", label: "Completed" },
-  { id: "in-progress", label: "In Progress" },
+  { id: "in-progress", label: "Waiting for pickup" },
   { id: "cancelled", label: "Cancelled" },
 ];
 
@@ -101,7 +101,7 @@ export function LeftBehindTable() {
           </div>
 
           <div className="flex items-center gap-2">
-            <SecondaryButton>Left Behind Analytics</SecondaryButton>
+            <SecondaryButton onClick={() => router.push("/left-behind/analytics")}>Left Behind Analytics</SecondaryButton>
             <PrimaryButton onClick={() => router.push("/left-behind/add")}>Add Left Behind Request</PrimaryButton>
           </div>
         </div>

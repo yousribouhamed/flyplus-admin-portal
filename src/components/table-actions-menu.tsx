@@ -35,7 +35,7 @@ export function TableActionsMenu({ label = "row", viewHref, hideView = false, on
         ) : (
           <MenuItem>View</MenuItem>
         ))}
-        <MenuItem onClick={onEdit}>Edit</MenuItem>
+        {onEdit && <MenuItem onClick={onEdit}>Edit</MenuItem>}
         {!hideView && <MenuSeparator />}
         <MenuItem variant="destructive" onClick={onDelete}>Delete</MenuItem>
       </MenuPopup>

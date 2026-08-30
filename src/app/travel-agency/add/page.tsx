@@ -4,11 +4,11 @@ import { AddAgencyBoard } from "@/components/add-agency-board";
 export default function AddAgencyPage() {
   return (
     <AppShell
-      activeSubItem="Travel Agency"
+      activeSubItem="Agencies"
       breadcrumbs={[
         { label: "Dashboard", href: "/dashboard" },
-        { label: "Travel Agency", href: "/travel-agency" },
-        { label: "Add Travel Agency" },
+        { label: "Agencies", href: "/travel-agency" },
+        { label: "Add Agency" },
       ]}
     >
       <AddAgencyBoard />

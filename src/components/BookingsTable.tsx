@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { Clock3, MapPin } from "lucide-react";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import { TableActionsMenu } from "@/components/table-actions-menu";
 import { TablePagination } from "@/components/table-pagination";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RecentUpdateMark, recentlyUpdatedRowClass } from "@/components/live-update-status";
 import { STATUS, type Booking } from "@/data";
 import {
@@ -22,7 +22,7 @@ import { ChevronsUpDown } from "../icons";
 export type { BookingStatusFilter } from "@/lib/booking-discovery";
 
 const COLS =
-  "grid-cols-[44px_minmax(96px,0.65fr)_minmax(150px,0.95fr)_minmax(165px,1fr)_minmax(170px,1fr)_minmax(120px,0.75fr)_minmax(170px,1fr)_minmax(210px,1.25fr)_minmax(142px,0.8fr)_minmax(72px,0.4fr)]";
+  "grid-cols-[44px_minmax(92px,0.55fr)_minmax(185px,1fr)_minmax(160px,0.9fr)_minmax(120px,0.55fr)_minmax(165px,0.9fr)_minmax(340px,1.9fr)_minmax(88px,0.38fr)]";
 
 const defaultSort = { key: "selectedServiceSlot", direction: "asc" } satisfies {
   key: SortKey;
@@ -32,13 +32,11 @@ const defaultSort = { key: "selectedServiceSlot", direction: "asc" } satisfies {
 const columns = [
   { key: "select", label: "" },
   { key: "bookingId", label: "Booking ID", sortKey: "bookingId" },
-  { key: "booking", label: "Booking Details", sortKey: "bookingDate" },
-  { key: "customer", label: "Customer Details", sortKey: "customerName" },
-  { key: "flight", label: "Flight Details", sortKey: "airline" },
-  { key: "service", label: "Service", sortKey: "serviceType" },
-  { key: "slot", label: "Selected Service Slot", sortKey: "selectedServiceSlot" },
-  { key: "location", label: "Pickup / Drop-off location" },
-  { key: "status", label: "Booking Status", sortKey: "bookingStatus" },
+  { key: "booking", label: "Booking", sortKey: "bookingDate" },
+  { key: "customer", label: "Customer", sortKey: "customerName" },
+  { key: "totalPassengers", label: "Total Passengers" },
+  { key: "flight", label: "Flight", sortKey: "airline" },
+  { key: "serviceDetails", label: "Service", sortKey: "selectedServiceSlot" },
   { key: "actions", label: "Actions" },
 ] satisfies Array<{ key: string; label: string; sortKey?: SortKey }>;
 
@@ -130,12 +128,14 @@ export default function BookingsTable({
   return (
     <div className="flex flex-col gap-4" style={{ fontFamily: "var(--font-ui)" }}>
       <div className="overflow-x-auto">
-        <div className="min-w-[1120px]">
+        <div className="min-w-[1240px]">
           <div className={`grid w-full ${COLS} items-center rounded-lg bg-[#eceff2]`}>
             {columns.map((c) => (
               <div
                 key={c.key}
-                className="flex h-9 min-w-0 items-center gap-1 px-2.5 text-[13px] font-semibold whitespace-nowrap text-[#344054]"
+                className={`flex h-9 min-w-0 items-center gap-1 px-2.5 text-[13px] font-semibold whitespace-nowrap text-[#344054] ${
+                  c.key === "actions" ? "justify-center" : ""
+                }`}
               >
                 {c.key === "select" ? (
                   <UntitledTableCheckbox
@@ -165,10 +165,7 @@ export default function BookingsTable({
                     />
                   </button>
                 ) : (
-                  <>
-                    <span className="truncate">{c.label}</span>
-                    <ChevronsUpDown width={16} height={16} className="text-[#859bab]" />
-                  </>
+                  <span className="truncate">{c.label}</span>
                 )}
               </div>
             ))}
@@ -195,16 +192,32 @@ export default function BookingsTable({
                   </Cell>
                   <Cell className="font-semibold">{b.id}</Cell>
                   <Cell>
-                    <div>
-                      <p className="whitespace-nowrap text-[13px] font-semibold text-[#22292f]">{b.date}</p>
-                      <p className="text-[12px] font-medium text-[#667085]">Created {b.time}</p>
+                    <div className="grid min-w-0 gap-1">
+                      <div className="flex min-w-0 items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="whitespace-nowrap text-[13px] font-semibold text-[#22292f]">{b.date}</p>
+                          <p className="text-[12px] font-medium text-[#667085]">Created {b.time}</p>
+                        </div>
+                        <div className="shrink-0">
+                          <BookingStatusBadge status={b.status} />
+                        </div>
+                      </div>
                       {row.index === 0 && <RecentUpdateMark label="New booking" />}
+                      {row.index === 2 && <RecentUpdateMark label="Status synced" />}
                     </div>
                   </Cell>
                   <Cell>
                     <div>
                       <p className="text-[14px] font-medium text-[#22292f]">{b.customer}</p>
                       <p className="text-[12px] text-[#859bab]">{b.phone}</p>
+                    </div>
+                  </Cell>
+                  <Cell>
+                    <div className="grid gap-0.5">
+                      <p className="text-[14px] font-semibold text-[#22292f]">{row.totalPassengers}</p>
+                      <p className="text-[12px] font-medium text-[#667085]">
+                        {row.additionalPassengers} additional
+                      </p>
                     </div>
                   </Cell>
                   <Cell>
@@ -215,18 +228,8 @@ export default function BookingsTable({
                       </p>
                     </div>
                   </Cell>
-                  <Cell>{row.serviceType}</Cell>
                   <Cell>
-                    <ServiceSlotsCell slots={row.selectedServiceSlots} />
-                  </Cell>
-                  <Cell>
-                    <span className="line-clamp-2 leading-5">{row.displayLocation}</span>
-                  </Cell>
-                  <Cell>
-                    <div className="grid gap-1">
-                      <BookingStatusBadge status={b.status} />
-                      {row.index === 2 && <RecentUpdateMark label="Status synced" />}
-                    </div>
+                    <ServiceDetailsCell row={row} />
                   </Cell>
                   <Cell>
                     <TableActionsMenu
@@ -263,51 +266,103 @@ export default function BookingsTable({
   );
 }
 
-function ServiceSlotsCell({ slots }: { slots: string[] }) {
-  const [primarySlot, ...additionalSlots] = slots;
-
-  if (additionalSlots.length === 0) {
-    return <span className="line-clamp-2 leading-5">{primarySlot}</span>;
-  }
+function ServiceDetailsCell({ row }: { row: BookingRow }) {
+  const serviceCodes: Record<BookingRow["serviceType"], "D2D" | "A2D" | "D2A"> = {
+    "Door-to-Door": "D2D",
+    "Airport-to-Door": "A2D",
+    "Door-to-Airport": "D2A",
+  };
+  const serviceCode = serviceCodes[row.serviceType];
+  const serviceWindow = formatServiceWindow(row.booking.date, row.booking.time);
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <span className="truncate leading-5">{primarySlot}</span>
-      <Popover>
-        <PopoverTrigger
-          aria-label={`Show all ${slots.length} selected service slots`}
-          className="inline-flex h-6 shrink-0 items-center rounded-md border border-[#b2ccff] bg-[#eff6ff] px-2 text-[11px] font-semibold text-[#175cd3] transition duration-100 ease-linear hover:border-[#84adff] hover:bg-[#dbeafe] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1570ef]"
-        >
-          +{additionalSlots.length} slots
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          side="bottom"
-          sideOffset={6}
-          className="w-[230px] border-[#d0d5dd] bg-white shadow-lg"
-        >
-          <div className="grid gap-2">
-            <div>
-              <p className="text-[13px] font-semibold text-[#101828]">Selected service slots</p>
-              <p className="mt-0.5 text-[12px] text-[#667085]">{slots.length} pickup times assigned</p>
-            </div>
-            <div className="grid divide-y divide-[#eaecf0] rounded-md border border-[#eaecf0]">
-              {slots.map((slot, index) => (
-                <div key={`${slot}-${index}`} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                  <span className="text-[13px] font-medium text-[#344054]">{slot}</span>
-                  {index === 0 && (
-                    <span className="rounded-md bg-[#f2f4f7] px-1.5 py-0.5 text-[10px] font-semibold text-[#475467]">
-                      Primary
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </PopoverContent>
-      </Popover>
+    <div className="grid min-w-0 gap-1 py-0.5">
+      {row.pickupLocation && (
+        <ServiceStopRow
+          label={row.serviceType === "Airport-to-Door" ? "Delivery" : "Pickup"}
+          dateTime={serviceWindow}
+          location={row.pickupLocation}
+          serviceCode={serviceCode}
+        />
+      )}
+        {row.dropoffLocation && (
+          <ServiceStopRow
+            label="Delivery"
+          dateTime={serviceWindow}
+          location={row.dropoffLocation}
+          serviceCode={row.pickupLocation ? undefined : serviceCode}
+        />
+      )}
     </div>
   );
+}
+
+function ServiceStopRow({
+  label,
+  dateTime,
+  location,
+  serviceCode,
+}: {
+  label: "Pickup" | "Delivery";
+  dateTime: string;
+  location: string;
+  serviceCode?: "D2D" | "A2D" | "D2A";
+}) {
+  return (
+    <div className="grid min-w-0 grid-cols-[112px_minmax(0,1fr)] items-start gap-x-2 text-[12px] leading-5">
+      <div className="flex flex-col items-start gap-0.5">
+        {serviceCode && (
+          <span className="inline-flex items-center rounded-full bg-[#eff8ff] px-1.5 py-px text-[10px] font-semibold leading-4 text-[#175cd3]">
+            {serviceCode}
+          </span>
+        )}
+        <span className="font-semibold text-[#344054]">{label}</span>
+      </div>
+      <div className="grid min-w-0 gap-0.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[#475467]">
+          <Clock3 className="size-3.5 shrink-0 text-[#475467]" aria-hidden="true" />
+          <span className="font-medium">{dateTime}</span>
+        </div>
+        <div className="flex min-w-0 items-center gap-1.5 text-[#475467]">
+          <MapPin className="size-3.5 shrink-0 text-[#475467]" aria-hidden="true" />
+          <span className="truncate">{location}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function formatServiceWindow(date: string, time: string) {
+  const parsed = new Date(`${date} ${time}`);
+  const slotEnd = new Date(parsed);
+  slotEnd.setHours(slotEnd.getHours() + 2);
+  const today = new Date();
+  const isToday =
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.getFullYear() === today.getFullYear() &&
+    parsed.getMonth() === today.getMonth() &&
+    parsed.getDate() === today.getDate();
+  const dateLabel = Number.isNaN(parsed.getTime())
+    ? date
+    : isToday
+      ? "Today"
+      : new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" }).format(parsed);
+  const timeLabel = Number.isNaN(parsed.getTime())
+    ? time
+    : new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(parsed);
+  const endTimeLabel = Number.isNaN(slotEnd.getTime())
+    ? ""
+    : new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(slotEnd);
+
+  return `${dateLabel}, ${timeLabel}${endTimeLabel ? `-${endTimeLabel}` : ""}`;
 }
 
 function UntitledTableCheckbox({

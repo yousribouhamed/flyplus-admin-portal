@@ -3,7 +3,7 @@ import { TravelAgencyBoard } from "@/components/travel-agency-board";
 
 export default function TravelAgencyPage() {
   return (
-    <AppShell activeSubItem="Travel Agency">
+    <AppShell activeSubItem="Agencies">
       <TravelAgencyBoard />
     </AppShell>
   );

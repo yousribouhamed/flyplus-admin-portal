@@ -19,6 +19,7 @@ export const statusBadgeColors = {
   "Delivery Failed": { background: "#FEE2E2", text: "#991B1B" },
   Delivered: { background: "#DCFCE7", text: "#166534" },
   "Partially Delivered": { background: "#FEF3C7", text: "#92400E" },
+  "Service Partner": { background: "#60C6FA", text: "#1E518A" },
   "On Track": { background: "#DCFCE7", text: "#166534" },
   "At Risk": { background: "#FFEDD5", text: "#9A3412" },
   Critical: { background: "#FEE2E2", text: "#991B1B" },

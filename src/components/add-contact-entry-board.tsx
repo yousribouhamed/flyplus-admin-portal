@@ -2,7 +2,10 @@
 
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FlowPageHeader } from "@/components/flow-page-header";
+import { HelpCenterDeleteAction } from "@/components/help-center-delete-action";
 import { ChevronDown } from "@/icons";
+import type { HelpContact } from "@/data";
 
 const contactTypes = ["Email", "Phone", "Website / Link"];
 
@@ -65,9 +68,17 @@ function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
   );
 }
 
-export function AddContactEntryBoard() {
+export function AddContactEntryBoard({ contact }: { contact?: HelpContact }) {
   const router = useRouter();
-  const [contactType, setContactType] = useState(contactTypes[0]);
+  const returnHref = "/help-center?tab=contact";
+  const isEdit = Boolean(contact);
+  const initialContactType =
+    contact?.type === "phone" ? "Phone" : contact?.type === "website" ? "Website / Link" : "Email";
+  const [entryName, setEntryName] = useState(contact?.title ?? "");
+  const [contactType, setContactType] = useState(initialContactType);
+  const [contactDetails, setContactDetails] = useState(contact?.value ?? "");
+  const [displayLabel, setDisplayLabel] = useState(contact?.tag ?? "");
+  const isValid = Boolean(entryName.trim() && contactType && contactDetails.trim());
 
   const detailPlaceholder =
     contactType === "Email"
@@ -78,20 +89,37 @@ export function AddContactEntryBoard() {
 
   return (
     <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#eaecf0] pb-4">
-        <div aria-hidden />
-        <div className="flex items-center gap-2">
-          <SecondaryButton onClick={() => router.push("/help-center")}>Cancel</SecondaryButton>
-          <PrimaryButton onClick={() => router.push("/help-center")}>Create Entry</PrimaryButton>
-        </div>
-      </div>
+      <FlowPageHeader
+        title={isEdit ? "Edit Contact Entry" : "Add Contact Entry"}
+        description={isEdit
+          ? "Update the support channel details shown to customers."
+          : "Add a customer support channel and its display label."}
+        actions={
+          <>
+          {isEdit && (
+            <HelpCenterDeleteAction
+              type="Contact & Support"
+              label={contact?.title ?? entryName}
+              onDeleted={() => router.push(returnHref)}
+            />
+          )}
+          <SecondaryButton onClick={() => router.push(returnHref)}>Cancel</SecondaryButton>
+          <PrimaryButton disabled={!isValid} onClick={() => router.push(returnHref)}>
+            {isEdit ? "Save Changes" : "Add Contact Entry"}
+          </PrimaryButton>
+          </>
+        }
+      />
 
       <section className="rounded-lg border border-[#d5dde2] bg-white p-5">
-        <h1 className="text-[18px] font-semibold text-brand">Add Contact Entry</h1>
-
-        <div className="mt-6 grid max-w-[720px] gap-5">
+        <div className="grid max-w-[720px] gap-5">
           <FieldControl label="Entry Name" required>
-            <TextInput aria-label="Entry name" placeholder="e.g. Support email" />
+            <TextInput
+              aria-label="Entry name"
+              placeholder="e.g. Support email"
+              value={entryName}
+              onChange={(event) => setEntryName(event.target.value)}
+            />
           </FieldControl>
 
           <FieldControl label="Contact Type" required>
@@ -109,11 +137,21 @@ export function AddContactEntryBoard() {
           </FieldControl>
 
           <FieldControl label="Contact Details" required>
-            <TextInput aria-label="Contact details" placeholder={detailPlaceholder} />
+            <TextInput
+              aria-label="Contact details"
+              placeholder={detailPlaceholder}
+              value={contactDetails}
+              onChange={(event) => setContactDetails(event.target.value)}
+            />
           </FieldControl>
 
           <FieldControl label="Display Label">
-            <TextInput aria-label="Display label" placeholder="e.g. Claims Email" />
+            <TextInput
+              aria-label="Display label"
+              placeholder="e.g. Claims Email"
+              value={displayLabel}
+              onChange={(event) => setDisplayLabel(event.target.value)}
+            />
           </FieldControl>
         </div>
       </section>

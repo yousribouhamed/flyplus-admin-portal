@@ -38,7 +38,7 @@ export default function Sidebar({ activeSubItem = "Customer Booking" }: SidebarP
           <div className="flex h-10 items-center gap-2 rounded-lg bg-white px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset">
             <Search width={16} height={16} className="text-[#98a2b3]" />
             <input
-              placeholder="Search"
+              placeholder="Search navigation"
               className="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-[#98a2b3]"
             />
             <span className="grid size-5 place-items-center rounded-md border border-[#d0d5dd] text-[11px] font-medium text-[#98a2b3] shadow-[0_1px_2px_rgba(16,24,40,0.03)]">

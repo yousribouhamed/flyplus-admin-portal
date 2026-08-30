@@ -18,6 +18,20 @@ const bookingStatus = [
   { label: "Failed", value: 36, percent: "2.8%", color: "#f04438" },
 ] as const;
 
+const leftBehindOverviewPoints = [82, 96, 91, 110, 124, 119, 138, 146, 153, 162, 174, 188];
+
+const leftBehindTypeSeries = [
+  { label: "Airport desk", color: "#2b7ddd", values: [38, 44, 41, 52, 57, 63] },
+  { label: "Airline handoff", color: "#17b3a4", values: [26, 29, 34, 37, 41, 46] },
+  { label: "Customer report", color: "#fb8c00", values: [18, 20, 22, 24, 27, 31] },
+] as const;
+
+const leftBehindStatus = [
+  { label: "Completed", value: 426, percent: "84.5%", color: "#18b56f" },
+  { label: "In Progress", value: 58, percent: "11.5%", color: "#fb8c00" },
+  { label: "Cancelled", value: 20, percent: "4.0%", color: "#f04438" },
+] as const;
+
 const kpis = [
   {
     label: "Total bookings",
@@ -48,6 +62,34 @@ const kpis = [
     points: [8, 10, 9, 13, 15, 18],
   },
 ];
+
+const leftBehindKpis = [
+  { label: "Total requests", value: "504", trend: "9.8%", color: "#2b7ddd", points: [10, 13, 12, 16, 19] },
+  { label: "Recovery rate", value: "84.5%", trend: "4.2%", color: "#18b56f", points: [11, 12, 14, 15, 18] },
+  { label: "Avg. resolution time", value: "6.4 hrs", trend: "0.8 hrs", color: "#7a5af8", points: [20, 18, 17, 15, 13] },
+  { label: "Cancelled", value: "4.0%", trend: "0.5%", color: "#f04438", points: [17, 15, 14, 12, 10] },
+];
+
+type KpiItem = {
+  label: string;
+  value: string;
+  trend: string;
+  color: string;
+  points: number[];
+};
+
+type AnalyticsSeries = readonly {
+  label: string;
+  color: string;
+  values: readonly number[];
+}[];
+
+type AnalyticsStatus = readonly {
+  label: string;
+  value: number;
+  percent: string;
+  color: string;
+}[];
 
 function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
@@ -99,7 +141,7 @@ function Sparkline({ points, color }: { points: number[]; color: string }) {
   );
 }
 
-function KpiCard({ item }: { item: (typeof kpis)[number] }) {
+function KpiCard({ item }: { item: KpiItem }) {
   return (
     <Card className="p-4">
       <div className="flex items-start justify-between gap-3">
@@ -117,26 +159,27 @@ function KpiCard({ item }: { item: (typeof kpis)[number] }) {
   );
 }
 
-function BookingOverviewChart() {
+function BookingOverviewChart({ points: chartPoints, unit }: { points: readonly number[]; unit: string }) {
   const [activeIndex, setActiveIndex] = useState(7);
   const min = 0;
   const max = 1000;
-  const points = overviewPoints
+  const chartMax = Math.max(200, Math.ceil(Math.max(...chartPoints) / 200) * 200);
+  const points = chartPoints
     .map((value, index) => {
       const x = (index / (overviewPoints.length - 1)) * 100;
-      const y = 100 - ((value - min) / (max - min)) * 100;
+      const y = 100 - ((value - min) / (chartMax - min)) * 100;
       return `${x},${y}`;
     })
     .join(" ");
   const area = `0,100 ${points} 100,100`;
-  const activeX = (activeIndex / (overviewPoints.length - 1)) * 100;
-  const activeY = 100 - (overviewPoints[activeIndex] / max) * 100;
+  const activeX = (activeIndex / (chartPoints.length - 1)) * 100;
+  const activeY = 100 - (chartPoints[activeIndex] / chartMax) * 100;
 
   return (
     <div className="mt-6 h-[360px]">
       <div className="grid h-full grid-cols-[48px_1fr] gap-4">
         <div className="flex flex-col justify-between pb-8 pt-1 text-[13px] font-semibold text-[#8c9ab0]">
-          {[1000, 800, 600, 400, 200, 0].map((label) => (
+          {Array.from({ length: 6 }, (_, index) => chartMax - index * (chartMax / 5)).map((label) => (
             <span key={label}>{label}</span>
           ))}
         </div>
@@ -159,11 +202,11 @@ function BookingOverviewChart() {
             <circle cx={activeX} cy={activeY} r="1.8" fill="#2b7ddd" stroke="white" strokeWidth="0.9" vectorEffect="non-scaling-stroke" />
           </svg>
           <div className="absolute inset-x-0 bottom-8 top-0 grid grid-cols-12">
-            {overviewPoints.map((value, index) => (
+            {chartPoints.map((value, index) => (
               <button
                 key={`${months[index]}-${value}`}
                 type="button"
-                aria-label={`${months[index]} ${value} bookings`}
+                aria-label={`${months[index]} ${value} ${unit}`}
                 className="h-full cursor-crosshair rounded-sm outline-none transition duration-100 hover:bg-[#2b7ddd]/5 focus-visible:bg-[#2b7ddd]/5"
                 onFocus={() => setActiveIndex(index)}
                 onMouseEnter={() => setActiveIndex(index)}
@@ -178,7 +221,7 @@ function BookingOverviewChart() {
             }}
           >
             <p className="text-[12px] font-semibold text-[#d0d5dd]">{months[activeIndex]}</p>
-            <p className="text-[16px] font-semibold">{overviewPoints[activeIndex].toLocaleString()} bookings</p>
+            <p className="text-[16px] font-semibold">{chartPoints[activeIndex].toLocaleString()} {unit}</p>
           </div>
           <div className="absolute inset-x-0 bottom-0 grid grid-cols-12 text-[13px] font-semibold text-[#8c9ab0]">
             {months.map((month) => (
@@ -191,7 +234,7 @@ function BookingOverviewChart() {
   );
 }
 
-function BookingTypeChart() {
+function BookingTypeChart({ series, unit }: { series: AnalyticsSeries; unit: string }) {
   const [activeBar, setActiveBar] = useState<{ month: string; label: string; value: number; color: string } | null>(null);
   const labels = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -219,11 +262,11 @@ function BookingTypeChart() {
           {labels.map((label, index) => (
             <div key={label} className="flex min-w-0 flex-col justify-end gap-3">
               <div className="flex h-[230px] items-end justify-center gap-2">
-                {bookingTypeSeries.map((item) => (
+                {series.map((item) => (
                   <button
                     key={item.label}
                     type="button"
-                    aria-label={`${label} ${item.label} ${item.values[index]} bookings`}
+                    aria-label={`${label} ${item.label} ${item.values[index]} ${unit}`}
                     className="w-4 rounded-t-[4px] outline-none transition duration-100 hover:opacity-75 focus-visible:ring-2 focus-visible:ring-[#98c8ff]"
                     style={{ height: `${item.values[index]}px`, backgroundColor: item.color }}
                     onBlur={() => setActiveBar(null)}
@@ -242,8 +285,8 @@ function BookingTypeChart() {
   );
 }
 
-function DonutChart() {
-  const [activeStatus, setActiveStatus] = useState<(typeof bookingStatus)[number] | null>(bookingStatus[0]);
+function DonutChart({ statuses, total, unit }: { statuses: AnalyticsStatus; total: number; unit: string }) {
+  const [activeStatus, setActiveStatus] = useState<AnalyticsStatus[number] | null>(statuses[0]);
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
   let offset = 0;
@@ -253,13 +296,13 @@ function DonutChart() {
       <div className="relative size-[190px]">
         <svg viewBox="0 0 140 140" className="size-full -rotate-90">
           <circle cx="70" cy="70" r={radius} fill="none" stroke="#f2f4f7" strokeWidth="20" />
-          {bookingStatus.map((item) => {
-            const dash = (item.value / 1284) * circumference;
+          {statuses.map((item) => {
+            const dash = (item.value / total) * circumference;
             const circle = (
               <circle
                 key={item.label}
                 tabIndex={0}
-                aria-label={`${item.label} ${item.value} bookings ${item.percent}`}
+                aria-label={`${item.label} ${item.value} ${unit} ${item.percent}`}
                 cx="70"
                 cy="70"
                 r={radius}
@@ -270,10 +313,10 @@ function DonutChart() {
                 strokeDashoffset={-offset}
                 strokeLinecap="butt"
                 className="cursor-pointer outline-none transition duration-100"
-                onBlur={() => setActiveStatus(bookingStatus[0])}
+                onBlur={() => setActiveStatus(statuses[0])}
                 onFocus={() => setActiveStatus(item)}
                 onMouseEnter={() => setActiveStatus(item)}
-                onMouseLeave={() => setActiveStatus(bookingStatus[0])}
+                onMouseLeave={() => setActiveStatus(statuses[0])}
               />
             );
             offset += dash;
@@ -282,14 +325,14 @@ function DonutChart() {
         </svg>
         <div className="absolute inset-0 grid place-items-center text-center">
           <div>
-            <p className="text-[24px] font-semibold text-[#101828]">{(activeStatus?.value ?? 1284).toLocaleString()}</p>
-            <p className="text-[12px] font-semibold text-[#667085]">{activeStatus?.label ?? "Total bookings"}</p>
+            <p className="text-[24px] font-semibold text-[#101828]">{(activeStatus?.value ?? total).toLocaleString()}</p>
+            <p className="text-[12px] font-semibold text-[#667085]">{activeStatus?.label ?? `Total ${unit}`}</p>
           </div>
         </div>
       </div>
 
       <div className="grid gap-4">
-        {bookingStatus.map((item) => (
+        {statuses.map((item) => (
           <button
             key={item.label}
             type="button"
@@ -323,11 +366,19 @@ function Legend({ items }: { items: readonly { label: string; color: string }[] 
   );
 }
 
-export function CustomerBookingAnalyticsBoard() {
+export function CustomerBookingAnalyticsBoard({ variant = "booking" }: { variant?: "booking" | "left-behind" }) {
+  const isLeftBehind = variant === "left-behind";
+  const activeKpis = isLeftBehind ? leftBehindKpis : kpis;
+  const activeOverview = isLeftBehind ? leftBehindOverviewPoints : overviewPoints;
+  const activeSeries = isLeftBehind ? leftBehindTypeSeries : bookingTypeSeries;
+  const activeStatuses = isLeftBehind ? leftBehindStatus : bookingStatus;
+  const total = activeStatuses.reduce((sum, item) => sum + item.value, 0);
+  const unit = isLeftBehind ? "requests" : "bookings";
+
   return (
     <div className="space-y-5 pb-8" style={{ fontFamily: "var(--font-ui)" }}>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((item) => (
+        {activeKpis.map((item) => (
           <KpiCard key={item.label} item={item} />
         ))}
       </div>
@@ -335,41 +386,41 @@ export function CustomerBookingAnalyticsBoard() {
       <Card className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-[17px] font-semibold text-[#101828]">Booking Overview</h1>
-            <p className="mt-1 text-[13px] font-medium text-[#667085]">Monthly booking volume · hover to inspect a month</p>
+            <h1 className="text-[17px] font-semibold text-[#101828]">{isLeftBehind ? "Left Behind Overview" : "Booking Overview"}</h1>
+            <p className="mt-1 text-[13px] font-medium text-[#667085]">Monthly {isLeftBehind ? "request" : "booking"} volume · hover to inspect a month</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2 text-[13px] font-semibold text-[#344054]">
               <span className="size-2.5 rounded-full bg-[#2b7ddd]" />
-              Bookings
+              {isLeftBehind ? "Requests" : "Bookings"}
             </div>
             <FilterButton>All Services</FilterButton>
             <FilterButton icon="calendar">From - to</FilterButton>
           </div>
         </div>
-        <BookingOverviewChart />
+        <BookingOverviewChart points={activeOverview} unit={unit} />
       </Card>
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Card className="p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h2 className="text-[16px] font-semibold text-[#101828]">Booking Type</h2>
+              <h2 className="text-[16px] font-semibold text-[#101828]">{isLeftBehind ? "Request Source" : "Booking Type"}</h2>
               <div className="mt-7">
-                <Legend items={bookingTypeSeries} />
+                <Legend items={activeSeries} />
               </div>
             </div>
             <FilterButton icon="calendar">From - to</FilterButton>
           </div>
-          <BookingTypeChart />
+          <BookingTypeChart series={activeSeries} unit={unit} />
         </Card>
 
         <Card className="p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <h2 className="text-[16px] font-semibold text-[#101828]">Booking Status</h2>
+            <h2 className="text-[16px] font-semibold text-[#101828]">{isLeftBehind ? "Request Status" : "Booking Status"}</h2>
             <FilterButton icon="calendar">From - to</FilterButton>
           </div>
-          <DonutChart />
+          <DonutChart statuses={activeStatuses} total={total} unit={unit} />
         </Card>
       </div>
     </div>

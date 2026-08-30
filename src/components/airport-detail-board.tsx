@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/base/button";
 import { Tabs } from "@/components/base/tabs";
@@ -27,8 +28,8 @@ const agents = [
 ];
 
 export function AirportDetailBoard({ airport }: { airport: Airport }) {
+  const router = useRouter();
   const [tab, setTab] = useState("details");
-  const [isEditing, setIsEditing] = useState(false);
 
   return (
     <div className="flex flex-col gap-6 pb-8" style={{ fontFamily: "var(--font-ui)" }}>
@@ -42,7 +43,7 @@ export function AirportDetailBoard({ airport }: { airport: Airport }) {
 
       <section className="flex items-center justify-between gap-4 rounded-xl border border-[#d5dde2] bg-white px-5 py-4">
         <h1 className="text-[18px] font-semibold text-brand">{airport.name}</h1>
-        <Button onClick={() => setIsEditing((current) => !current)}>{isEditing ? "Save" : "Edit"}</Button>
+        <Button onClick={() => router.push(`/airport/${encodeURIComponent(airport.name)}/edit`)}>Edit</Button>
       </section>
 
       {tab === "details" && <DetailsTab airport={airport} />}

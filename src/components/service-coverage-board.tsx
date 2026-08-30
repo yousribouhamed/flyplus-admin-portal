@@ -8,13 +8,7 @@ import { TablePagination } from "@/components/table-pagination";
 import { Dialog, DialogClose, DialogContent, DialogPanel } from "@/components/ui/dialog";
 import { SERVICE_COVERAGE, type ServiceCoverage } from "@/data";
 import { readServiceCoverage, writeServiceCoverage } from "@/lib/service-coverage-store";
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsUpDown,
-  Plus,
-  Search,
-} from "@/icons";
+import { ChevronsUpDown, Plus, Search } from "@/icons";
 
 const COLS =
   "grid-cols-[minmax(160px,0.9fr)_minmax(320px,1.8fr)_minmax(160px,1fr)_minmax(130px,0.7fr)_minmax(90px,0.5fr)]";
@@ -57,7 +51,7 @@ export function ServiceCoverageBoard() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search"
+            placeholder="Search by airport or service type"
             className="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-[#98a2b3]"
           />
         </div>
@@ -102,7 +96,7 @@ export function ServiceCoverageBoard() {
                     <Cell>
                       <TableActionsMenu
                         label={row.airport}
-                        hideView
+                        viewHref={`/service-coverage/${row.id}`}
                         onEdit={() => router.push(`/service-coverage/${row.id}/edit`)}
                         onDelete={() => setDeleteTarget(row)}
                       />

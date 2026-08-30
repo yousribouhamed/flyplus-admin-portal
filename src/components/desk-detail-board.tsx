@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { type Desk } from "@/data";
@@ -20,9 +21,9 @@ const initialAgents = [
   { id: "987772", name: "Yousri Bouhamed", phone: "+971588925582" },
 ];
 
-export function DeskDetailBoard({ desk }: { desk: Desk }) {
+export function DeskDetailBoard({ desk, deskIndex }: { desk: Desk; deskIndex: number }) {
+  const router = useRouter();
   const [agents, setAgents] = useState(initialAgents);
-  const [isEditing, setIsEditing] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 3;
   const pageCount = Math.max(1, Math.ceil(agents.length / pageSize));
@@ -42,7 +43,7 @@ export function DeskDetailBoard({ desk }: { desk: Desk }) {
       <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-[18px] font-semibold text-brand">Desk Details</h1>
-          <Button onClick={() => setIsEditing((current) => !current)}>{isEditing ? "Save" : "Edit"}</Button>
+          <Button onClick={() => router.push(`/desks/${deskIndex}/edit`)}>Edit</Button>
         </div>
         <dl className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <Detail label="Contact details" value="+971563677404" />

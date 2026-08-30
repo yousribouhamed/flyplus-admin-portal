@@ -1,8 +1,38 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
+import { StatusBadge } from "@/components/status-badge";
+import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
+import { X } from "lucide-react";
+import { Check } from "@/icons";
+import { capabilityGroups } from "@/components/add-agency-board";
 import type { TravelAgency } from "@/data";
+
+const agencyLogs: ActivityLogEntry[] = [
+  { actor: "Yousri Bouhamed", action: "updated the booking capabilities", timestamp: "Aug 21, 2026 · 4:12 PM", category: "update" },
+  { actor: "Wafa Waheeda Syed", action: "changed the agency type to Service Partner", timestamp: "Aug 20, 2026 · 11:38 AM", category: "update" },
+  { actor: "Yousri Bouhamed", action: "added an agent to this agency", timestamp: "Aug 18, 2026 · 9:05 AM", category: "assignment" },
+  { actor: "Rania Al-Harbi", action: "updated the primary contact details", timestamp: "Aug 15, 2026 · 2:47 PM", category: "contact" },
+];
+
+function CapabilityRow({ label, enabled }: { label: string; enabled: boolean }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span
+        className={`grid size-5 shrink-0 place-items-center rounded-full ${
+          enabled ? "bg-[#ecfdf3] text-[#027a48]" : "bg-[#f2f4f7] text-[#98a2b3]"
+        }`}
+      >
+        {enabled ? <Check width={12} height={12} /> : <X className="size-3" aria-hidden="true" />}
+      </span>
+      <span className={`text-[14px] font-medium ${enabled ? "text-[#22292f]" : "text-[#98a2b3]"}`}>
+        {label}
+      </span>
+    </div>
+  );
+}
 
 function InfoCard({
   title,
@@ -88,6 +118,8 @@ function DocumentsList() {
 }
 
 export function ViewAgencyBoard({ agency }: { agency: TravelAgency }) {
+  const router = useRouter();
+  const goToEdit = () => router.push(`/travel-agency/${encodeURIComponent(agency.agency)}/edit`);
   const initials = agency.agency
     .split(" ")
     .map((word) => word[0])
@@ -97,7 +129,7 @@ export function ViewAgencyBoard({ agency }: { agency: TravelAgency }) {
 
   return (
     <div className="flex flex-col gap-5 pb-8" style={{ fontFamily: "var(--font-ui)" }}>
-      <InfoCard title="Agency Details" action={<Button>Edit</Button>}>
+      <InfoCard title="Agency Details" action={<Button onClick={goToEdit}>Edit</Button>}>
         <div className="flex flex-wrap items-start gap-x-10 gap-y-5">
           <div className="flex items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#e9d7fe] text-[15px] font-semibold text-[#6941c6]">
@@ -105,25 +137,58 @@ export function ViewAgencyBoard({ agency }: { agency: TravelAgency }) {
             </span>
             <Field label="Agency Name" value={agency.agency} />
           </div>
+          <Field
+            label="Agency Type"
+            value={
+              <StatusBadge tone={agency.agencyType === "Service Partner" ? "Service Partner" : "Scheduled"}>
+                {agency.agencyType}
+              </StatusBadge>
+            }
+          />
           <Field label="Branch Name" value={agency.branch} />
           <Field label="Country" value={agency.country} />
           <Field label="City" value={agency.city} />
+          <Field
+            label="Status"
+            value={
+              <StatusBadge tone={agency.status === "active" ? "On Track" : "Critical"}>
+                {agency.status === "active" ? "Active" : "Inactive"}
+              </StatusBadge>
+            }
+          />
         </div>
         <div className="mt-5">
           <DocumentsList />
         </div>
       </InfoCard>
 
-      <InfoCard title="Contact Details" action={<Button>Edit</Button>}>
+      <InfoCard title="Booking Capabilities" action={<Button onClick={goToEdit}>Edit</Button>}>
+        <p className="text-[13px] font-medium text-[#667085]">
+          Booking options and services available to this Agency.
+        </p>
+        <div className="mt-4 grid gap-5 sm:grid-cols-2">
+          {capabilityGroups.map((group) => (
+            <div key={group.title} className="grid content-start gap-3">
+              <p className="text-[13px] font-semibold text-[#667085]">{group.title}</p>
+              <div className="grid gap-3">
+                {group.fields.map((field) => (
+                  <CapabilityRow key={field.key} label={field.label} enabled={agency.capabilities[field.key]} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </InfoCard>
+
+      <InfoCard title="Contact Details" action={<Button onClick={goToEdit}>Edit</Button>}>
         <div className="flex flex-wrap items-start gap-x-16 gap-y-5">
           <Field label="Primary Contact Name" value={agency.contact} />
           <Field label="Email" value="yybouhamed@gmail.com" />
           <Field label="Phone Number" value="+97158627193" />
         </div>
-        <div className="mt-5">
-          <DocumentsList />
-        </div>
       </InfoCard>
+
+      <ActivityLog title="Logs" entries={agencyLogs} />
     </div>
   );
 }

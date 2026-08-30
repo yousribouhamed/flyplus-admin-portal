@@ -4,9 +4,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Breadcrumbs } from "@/components/base/breadcrumbs";
 import { ControlTowerFlightsTable } from "@/components/control-tower-board";
-import { CreateFlightModal } from "@/components/create-flight-modal";
 import { ImportFlightsModal } from "@/components/import-flights-modal";
-import { Bell, ChevronDown, Clock, Globe, Monitor, Search, Settings } from "@/icons";
+import { Bell, ChevronDown, Clock, Globe, Monitor, Plus, Search, Settings } from "@/icons";
 
 /* ---------------------------------- data ----------------------------------- */
 
@@ -279,7 +278,7 @@ export function ControlTowerPresentationBoard() {
             <div className="flex h-10 w-full max-w-[460px] items-center gap-2 rounded-lg bg-white px-3 py-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset">
               <Search width={16} height={16} className="text-[#98a2b3]" />
               <input
-                placeholder="Search"
+                placeholder="Search by flight, airline, or pickup location"
                 className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-semibold placeholder:text-[#98a2b3]"
               />
             </div>
@@ -290,7 +289,13 @@ export function ControlTowerPresentationBoard() {
                 <ChevronDown width={16} height={16} className="shrink-0 text-[#98a2b3]" />
               </button>
               <ImportFlightsModal />
-              <CreateFlightModal />
+              <Link
+                href="/control-tower/add"
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand px-3.5 text-[14px] font-semibold whitespace-nowrap text-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-transparent ring-inset transition duration-100 ease-linear hover:brightness-95"
+              >
+                <Plus width={16} height={16} />
+                Add Flight
+              </Link>
             </div>
           </div>
 

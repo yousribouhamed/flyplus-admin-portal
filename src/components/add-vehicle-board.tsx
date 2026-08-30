@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
+import { FlowStepper } from "@/components/flow-stepper";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -26,21 +27,6 @@ const INITIAL_VEHICLE_TYPES: VehicleType[] = [
 const CITIES = ["Jeddah", "Riyadh", "Dammam", "Mecca", "Medina"];
 
 const DRIVERS = AGENTS.filter((a) => a.role === "Driver").map((a) => ({ id: a.id, name: a.name }));
-
-function Stepper({ step }: { step: number }) {
-  return (
-    <div className="flex gap-1.5">
-      {STEP_NAMES.map((_, i) => (
-        <span
-          key={i}
-          className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
-            i < step ? "bg-brand" : "bg-[#dbeafe]"
-          }`}
-        />
-      ))}
-    </div>
-  );
-}
 
 function CitySelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
@@ -216,13 +202,24 @@ export function AddVehicleBoard() {
 
   return (
     <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}>
+      <div className="mb-5 flex flex-col gap-4 border-b border-[#eaecf0] pb-4 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
+          <FlowStepper step={step} stepNames={STEP_NAMES} />
+        </div>
+        <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+          <Button color="secondary" onClick={() => step === 1 ? router.push("/vehicles") : setStep((current) => current - 1)}>
+            {step === 1 ? "Dismiss" : "Back"}
+          </Button>
+          <Button onClick={handlePrimary} disabled={!canContinue || submitting}>
+            {submitting ? "Creating…" : step === STEP_NAMES.length ? "Create" : "Next"}
+          </Button>
+        </div>
+      </div>
+
       <section className="rounded-lg border border-[#d5dde2] bg-white p-5">
         <h1 className="text-[18px] font-semibold text-brand">
           {step === 1 ? "Add Vehicle" : "Driver Assignment"}
         </h1>
-        <div className="mt-4">
-          <Stepper step={step} />
-        </div>
 
         {step === 1 ? (
           <div className="mt-6 grid max-w-[920px] gap-5">
@@ -265,7 +262,7 @@ export function AddVehicleBoard() {
               <Textarea
                 value={form.notes}
                 onChange={(e) => update("notes", e.target.value)}
-                placeholder="Write here"
+                placeholder="Add vehicle notes or operating instructions"
                 className="min-h-[180px] resize-none"
               />
             </Field>
@@ -278,7 +275,7 @@ export function AddVehicleBoard() {
               </FieldLabel>
               <Select value={null} onValueChange={(next) => next && addDriver(String(next))}>
                 <SelectTrigger size="lg">
-                  <SelectValue placeholder="Select Driver" />
+                  <SelectValue placeholder="Select a driver to add" />
                 </SelectTrigger>
                 <SelectPopup>
                   {DRIVERS.map((driver) => (
@@ -325,22 +322,6 @@ export function AddVehicleBoard() {
           </div>
         )}
       </section>
-
-      {/* Footer */}
-      <div className="mt-5 flex justify-end gap-2 border-t border-[#eaecf0] pt-4">
-        {step === 1 ? (
-          <Button color="secondary" onClick={() => router.push("/vehicles")}>
-            Dismiss
-          </Button>
-        ) : (
-          <Button color="secondary" onClick={() => setStep((s) => s - 1)}>
-            Back
-          </Button>
-        )}
-        <Button onClick={handlePrimary} disabled={!canContinue || submitting}>
-          {submitting ? "Creating…" : step === STEP_NAMES.length ? "Create" : "Next"}
-        </Button>
-      </div>
 
       <AddVehicleTypeModal open={typeModalOpen} onOpenChange={setTypeModalOpen} onAdd={handleAddType} />
     </div>
