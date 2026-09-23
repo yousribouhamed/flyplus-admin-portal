@@ -105,7 +105,7 @@ export function AddContactEntryBoard({ contact }: { contact?: HelpContact }) {
           )}
           <SecondaryButton onClick={() => router.push(returnHref)}>Cancel</SecondaryButton>
           <PrimaryButton disabled={!isValid} onClick={() => router.push(returnHref)}>
-            {isEdit ? "Save Changes" : "Add Contact Entry"}
+            {isEdit ? "Update" : "Add Contact Entry"}
           </PrimaryButton>
           </>
         }

@@ -172,7 +172,7 @@ export function AddFaqBoard({ faq }: { faq?: HelpFaq }) {
           )}
           <SecondaryButton onClick={() => router.push(returnHref)}>Cancel</SecondaryButton>
           <PrimaryButton disabled={!isValid} onClick={() => router.push(returnHref)}>
-            {isEdit ? "Save Changes" : "Add FAQ"}
+            {isEdit ? "Update" : "Add FAQ"}
           </PrimaryButton>
           </>
         }

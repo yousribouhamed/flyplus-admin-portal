@@ -12,7 +12,7 @@ import { Button } from "@/components/base/button";
 import { Tabs } from "@/components/base/tabs";
 import { Field as FormField, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { OTPField, OTPFieldInput } from "@/components/ui/otp-field";
+import { OtpCodeField } from "@/components/otp-code-field";
 import {
   Dialog,
   DialogClose,
@@ -210,21 +210,12 @@ function CompletionOtpModal({
         <DialogPanel scrollFade={false}>
           <div className="grid gap-3">
             <p className="text-[14px] font-medium text-primary">Verification code <span className="text-error-primary">*</span></p>
-            <OTPField
+            <OtpCodeField
               value={code}
               onValueChange={setCode}
-              length={6}
-              size="lg"
-              className="justify-between gap-2"
-              aria-label="Completion verification code"
-            >
-              {Array.from({ length: 6 }).map((_, index) => (
-                <OTPFieldInput
-                  key={index}
-                  className="size-12 rounded-xl border-0 bg-secondary text-[18px] font-semibold shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/24 sm:size-12"
-                />
-              ))}
-            </OTPField>
+              label="Completion verification code"
+              variant="filled"
+            />
             <button
               type="button"
               className="justify-self-center text-[13px] font-semibold text-brand transition duration-100 ease-linear hover:brightness-95"
@@ -798,7 +789,7 @@ function DetailsTab({
         {isEditingPassenger && (
           <div className="mt-5 flex justify-end gap-2 border-t border-[#eaecf0] pt-4">
             <Button color="secondary" onClick={cancelPassengerEdit}>Cancel</Button>
-            <Button disabled={!canSavePassenger} onClick={savePassenger}>Save Changes</Button>
+            <Button disabled={!canSavePassenger} onClick={savePassenger}>Update</Button>
           </div>
         )}
       </InfoCard>

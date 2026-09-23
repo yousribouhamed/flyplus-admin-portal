@@ -1979,6 +1979,9 @@ export interface BookingLinkPassenger {
   pnr: string;
   hotel: string;
   room: string;
+  /** Optional details captured when a customer adds a passenger themselves. */
+  gender?: string;
+  area?: string;
   bags: BookingLinkBag[];
 }
 
@@ -2129,3 +2132,88 @@ export const BOOKING_LINKS: BookingLink[] = [
     ],
   },
 ];
+
+/* -------------------------------------------------------------------------- */
+/*  Baggage quantity adjustments                                               */
+/* -------------------------------------------------------------------------- */
+
+export type BaggageAdjustmentActor = "Customer" | "Driver" | "Admin";
+
+export type BaggageAdjustmentKind =
+  | "booked"
+  | "customer-added"
+  | "customer-removed"
+  | "driver-extra"
+  | "not-handed-over"
+  | "admin-removed";
+
+export type BaggageExtraPaymentState = "Paid" | "Cancelled" | "Not required";
+
+export type PassengerOtpState = "Verified" | "Not required";
+
+/**
+ * One line of the baggage ledger. The original booked quantity is never
+ * overwritten — it is the `booked` entry, and every later change is a signed
+ * delta on top of it.
+ */
+export interface BaggageAdjustment {
+  id: string;
+  kind: BaggageAdjustmentKind;
+  label: string;
+  /** Signed change. Zero for the original booked entry. */
+  delta: number;
+  adjustedBy: BaggageAdjustmentActor;
+  actorName: string;
+  reason?: string;
+  extraPayment?: BaggageExtraPaymentState;
+  passengerOtp?: PassengerOtpState;
+  timestamp: string;
+}
+
+export const BAGGAGE_ADJUSTMENTS: BaggageAdjustment[] = [
+  {
+    id: "adj-1",
+    kind: "booked",
+    label: "Originally booked",
+    delta: 0,
+    adjustedBy: "Customer",
+    actorName: "Alex Thompson",
+    timestamp: "Aug 26, 2026 · 09:15 AM",
+  },
+  {
+    id: "adj-2",
+    kind: "customer-added",
+    label: "Customer adjustment",
+    delta: 1,
+    adjustedBy: "Customer",
+    actorName: "Alex Thompson",
+    extraPayment: "Paid",
+    passengerOtp: "Not required",
+    timestamp: "Aug 27, 2026 · 06:42 PM",
+  },
+  {
+    id: "adj-3",
+    kind: "driver-extra",
+    label: "Driver extra bags",
+    delta: 2,
+    adjustedBy: "Driver",
+    actorName: "Omar Fahad",
+    extraPayment: "Paid",
+    passengerOtp: "Not required",
+    timestamp: "Aug 28, 2026 · 08:04 AM",
+  },
+  {
+    id: "adj-4",
+    kind: "not-handed-over",
+    label: "Not handed over",
+    delta: -1,
+    adjustedBy: "Driver",
+    actorName: "Omar Fahad",
+    reason: "Bag not ready at pickup",
+    passengerOtp: "Verified",
+    timestamp: "Aug 28, 2026 · 08:19 AM",
+  },
+];
+
+/** Original booked quantity for the seeded ledger above — never recomputed from deltas. */
+export const BAGGAGE_ORIGINALLY_BOOKED = 3;

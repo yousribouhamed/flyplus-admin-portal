@@ -88,7 +88,7 @@ export function SlotsConfigurationBoard({ airportSlug }: { airportSlug: string }
           <h1 className="text-[18px] font-semibold text-brand">Slots+ Configuration</h1>
           <div className="flex items-center gap-2">
             {isEditing && <Button color="secondary" onClick={cancelEditing}>Cancel</Button>}
-            <Button onClick={toggleEditing}>{isEditing ? "Save Changes" : "Edit"}</Button>
+            <Button onClick={toggleEditing}>{isEditing ? "Update" : "Edit"}</Button>
           </div>
         </div>
         <dl className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

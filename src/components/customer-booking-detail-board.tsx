@@ -19,8 +19,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CancelBookingModal } from "@/components/cancel-booking-modal";
 import { paymentMethodForId } from "@/lib/refund-rules";
-import type { Booking } from "@/data";
-import { Calendar, Car, Clock, Download, FileText, Pin } from "@/icons";
+import { getServiceType } from "@/lib/booking-discovery";
+import { RemoveBagsModal, type RemoveBagsResult } from "@/components/remove-bags-modal";
+import { BaggageAdjustmentHistory } from "@/components/baggage-adjustment-history";
+import { ActionFailure, BlockingFailureDialog } from "@/components/failure-surfaces";
+import { toFailure, type Failure } from "@/lib/failures";
+import { BAGGAGE_ADJUSTMENTS, BAGGAGE_ORIGINALLY_BOOKED, type BaggageAdjustment, type Booking } from "@/data";
+import { Calendar, Car, Clock, Download, FileText, Luggage, Pin } from "@/icons";
 
 const bookingTone: Record<Booking["status"], StatusBadgeTone> = {
   completed: "Delivered",
@@ -113,7 +118,64 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [selectedBag, setSelectedBag] = useState<BagPreview | null>(null);
   const [bagIdOverrides, setBagIdOverrides] = useState<Record<string, string>>({});
+  const [removeBagsOpen, setRemoveBagsOpen] = useState(false);
+  const [adjustments, setAdjustments] = useState<BaggageAdjustment[]>(BAGGAGE_ADJUSTMENTS);
   const liveBooking = isLiveBooking(booking);
+  /** The brief scopes baggage quantity changes to services with a door pickup. */
+  const hasPickupLeg = getServiceType(booking) !== "Airport-to-Door";
+  const bagQuantity = adjustments.reduce(
+    (total, entry) => total + entry.delta,
+    BAGGAGE_ORIGINALLY_BOOKED,
+  );
+
+  /** Admin removals never overwrite the booked quantity — they append to the ledger. */
+  const [removalFailure, setRemovalFailure] = useState<Failure | null>(null);
+  const [lastRemoval, setLastRemoval] = useState<RemoveBagsResult | null>(null);
+  const [bagVersion, setBagVersion] = useState(1);
+  const [removing, setRemoving] = useState(false);
+
+  /**
+   * Hits the real endpoint. A stale version (two tabs, or a double submit)
+   * comes back 409 and surfaces as the blocking dialog; a dropped connection
+   * throws and surfaces inline. Nothing here is simulated.
+   */
+  const recordAdminRemoval = async (result: RemoveBagsResult) => {
+    const { removed, reason, comment } = result;
+    setLastRemoval(result);
+    setRemoving(true);
+    try {
+      const response = await fetch(`/api/bookings/${encodeURIComponent(booking.id)}/bags`, {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ removed, version: bagVersion }),
+      });
+      if (!response.ok) {
+        throw Object.assign(new Error("bag removal rejected"), { status: response.status });
+      }
+      const data = (await response.json()) as { version: number };
+      setBagVersion(data.version);
+      setRemovalFailure(null);
+      setAdjustments((current) => [
+        ...current,
+        {
+          id: `adj-${current.length + 1}`,
+          kind: "admin-removed",
+          label: "Admin adjustment",
+          delta: -removed,
+          adjustedBy: "Admin",
+          actorName: "Yousri Bouhamed",
+          reason: comment ? `${reason} — ${comment}` : reason,
+          passengerOtp: "Not required",
+          timestamp: "Aug 30, 2026 · 11:05 AM",
+        },
+      ]);
+    } catch (error) {
+      setRemovalFailure(toFailure(error));
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   const alreadyCancelled = booking.status === "cancelled";
 
   return (
@@ -188,6 +250,14 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
             onViewPaymentHistory={() => setPaymentHistoryModalOpen(true)}
             onBagClick={setSelectedBag}
             bagIdOverrides={bagIdOverrides}
+            bagQuantity={bagQuantity}
+            adjustments={adjustments}
+            canRemoveBags={hasPickupLeg && !alreadyCancelled}
+            onRemoveBags={() => setRemoveBagsOpen(true)}
+            removalFailure={removalFailure}
+            removing={removing}
+            onRetryRemoval={() => lastRemoval && recordAdminRemoval(lastRemoval)}
+            onDismissRemovalFailure={() => setRemovalFailure(null)}
           />
         )}
         {tab === "booking" && <BookingTab booking={booking} />}
@@ -211,6 +281,21 @@ export function CustomerBookingDetailBoard({ booking }: { booking: Booking }) {
           setSelectedBag(null);
         }}
       />
+      <BlockingFailureDialog
+        failure={removalFailure}
+        open={Boolean(removalFailure?.blocking)}
+        onOpenChange={(next) => { if (!next) setRemovalFailure(null); }}
+        primaryLabel={removalFailure?.kind === "session" ? "Sign in again" : "Reload booking"}
+        onPrimary={() => window.location.reload()}
+      />
+
+      <RemoveBagsModal
+        open={removeBagsOpen}
+        onOpenChange={setRemoveBagsOpen}
+        currentQuantity={bagQuantity}
+        onConfirm={recordAdminRemoval}
+      />
+
       <CancelBookingModal
         open={cancelModalOpen}
         onOpenChange={setCancelModalOpen}
@@ -284,6 +369,14 @@ function DetailsTab({
   onViewPaymentHistory,
   onBagClick,
   bagIdOverrides,
+  bagQuantity,
+  adjustments,
+  canRemoveBags,
+  onRemoveBags,
+  removalFailure,
+  removing,
+  onRetryRemoval,
+  onDismissRemovalFailure,
 }: {
   booking: Booking;
   onRequestMover: () => void;
@@ -292,9 +385,16 @@ function DetailsTab({
   onViewPaymentHistory: () => void;
   onBagClick: (bag: BagPreview) => void;
   bagIdOverrides: Record<string, string>;
+  bagQuantity: number;
+  adjustments: BaggageAdjustment[];
+  canRemoveBags: boolean;
+  onRemoveBags: () => void;
+  removalFailure: Failure | null;
+  removing: boolean;
+  onRetryRemoval: () => void;
+  onDismissRemovalFailure: () => void;
 }) {
   const passengerName = booking.customer === "Aaliyah Khan" ? "Rami Bouhamed" : booking.customer;
-  const additionalPassengers = getAdditionalPassengers(booking);
   const totalPassengers = getTotalPassengers(booking);
 
   return (
@@ -320,7 +420,24 @@ function DetailsTab({
           <Field label="Phone Number" value={booking.phone} />
           <Field label="Email" value="yousri@bellman.media" />
           <Field label="Drop-off Time" value="28 Aug, 2024 | 11:20 AM - 1:20 PM" wide />
-          <Field label="Additional Passengers" value={String(additionalPassengers)} />
+          {/* Reads from the same ledger-derived count as Baggage Details, so an
+              admin removal updates here too. */}
+          <Field
+            label="Number of Bags"
+            value={String(bagQuantity)}
+            icon={Luggage}
+            action={
+              canRemoveBags ? (
+                <button
+                  type="button"
+                  onClick={onRemoveBags}
+                  className="text-[13px] font-semibold text-brand transition duration-100 ease-linear hover:brightness-90"
+                >
+                  Edit
+                </button>
+              ) : undefined
+            }
+          />
           <Field label="Total Passengers" value={String(totalPassengers)} />
           <Field label="Identification" value="Passport - 10519860296867-8" />
           <Field label="Account Status" value={<StatusBadge tone="Delivery Failed">Deleted</StatusBadge>} />
@@ -349,9 +466,20 @@ function DetailsTab({
         </FieldGrid>
       </InfoCard>
 
-      <BaggageDetails onBagClick={onBagClick} bagIdOverrides={bagIdOverrides} />
-      <AuditLog />
-      <BagIssues onRequestMover={onRequestMover} onRequestDriver={onRequestDriver} />
+      <BaggageSection
+        onBagClick={onBagClick}
+        bagIdOverrides={bagIdOverrides}
+        bagQuantity={bagQuantity}
+        adjustments={adjustments}
+        canRemoveBags={canRemoveBags}
+        onRemoveBags={onRemoveBags}
+        onRequestMover={onRequestMover}
+        onRequestDriver={onRequestDriver}
+        removalFailure={removalFailure}
+        removing={removing}
+        onRetryRemoval={onRetryRemoval}
+        onDismissRemovalFailure={onDismissRemovalFailure}
+      />
       <PaymentDetails onViewInvoice={onViewInvoice} onViewPaymentHistory={onViewPaymentHistory} />
     </div>
   );
@@ -515,37 +643,115 @@ function InfoDotIcon({ className = "" }: { className?: string }) {
   );
 }
 
-function BaggageDetails({
+/**
+ * Everything about this booking's bags in one card.
+ *
+ * These were four stacked sections — Baggage Details, Custody & Delivery Audit
+ * Log, Bag Issues and Baggage Adjustment History — which meant scrolling past
+ * three of them to reach the fourth. They answer four questions about the same
+ * subject, so they're now four tabs with a shared summary line, and the count
+ * badges surface what needs attention without opening anything.
+ */
+function BaggageSection({
   onBagClick,
   bagIdOverrides,
+  bagQuantity,
+  adjustments,
+  canRemoveBags,
+  onRemoveBags,
+  onRequestMover,
+  onRequestDriver,
+  removalFailure,
+  removing,
+  onRetryRemoval,
+  onDismissRemovalFailure,
 }: {
   onBagClick: (bag: BagPreview) => void;
   bagIdOverrides: Record<string, string>;
+  bagQuantity: number;
+  adjustments: BaggageAdjustment[];
+  canRemoveBags: boolean;
+  onRemoveBags: () => void;
+  onRequestMover: () => void;
+  onRequestDriver: () => void;
+  removalFailure: Failure | null;
+  removing: boolean;
+  onRetryRemoval: () => void;
+  onDismissRemovalFailure: () => void;
 }) {
+  const [tab, setTab] = useState("bags");
+  const issueCount = 1;
+
   return (
     <InfoCard
-      title="Baggage Details"
-      titleTrailing={
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <StatusBadge tone="Partially Delivered">Partially Delivered</StatusBadge>
-          <StatusBadge tone="Scheduled">Expected 12</StatusBadge>
-          <StatusBadge tone="Delivered">Collected 9</StatusBadge>
-          <StatusBadge tone="Pending">Awaiting Belt Pickup 3</StatusBadge>
-          <StatusBadge tone="Delivery Failed">Delayed - At Checkout 2</StatusBadge>
-        </div>
+      title="Baggage"
+      description={`${bagQuantity} booked · 9 collected · ${issueCount} needs attention`}
+      action={
+        canRemoveBags ? (
+          <Button color="secondary" className="h-8" onClick={onRemoveBags}>
+            Remove bags
+          </Button>
+        ) : undefined
       }
     >
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {bags.map((bag, index) => {
-          const previewBag = {
-            ...bag,
-            bagId: bagIdOverrides[bag.key] ?? bag.bagId,
-            photo: bagPhotos[index % bagPhotos.length],
-          };
-          const { key: bagKey, ...bagCardProps } = previewBag;
+      {/* A failed removal is reported where the action lives, and only blocks
+          when continuing would be wrong (a 409 from another tab). */}
+      {removalFailure && !removalFailure.blocking && (
+        <div className="mb-4">
+          <ActionFailure
+            failure={removalFailure}
+            onRetry={onRetryRemoval}
+            onDismiss={onDismissRemovalFailure}
+            retrying={removing}
+          />
+        </div>
+      )}
 
-          return <BagCard key={bagKey} {...bagCardProps} onClick={() => onBagClick(previewBag)} />;
-        })}
+      <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
+        <Tabs.List type="underline" aria-label="Baggage views" className="w-fit">
+          <Tabs.Item id="bags">Bags</Tabs.Item>
+          <Tabs.Item id="issues">Issues{issueCount > 0 ? ` (${issueCount})` : ""}</Tabs.Item>
+          <Tabs.Item id="timeline">Timeline</Tabs.Item>
+          <Tabs.Item id="history">Adjustments</Tabs.Item>
+        </Tabs.List>
+      </Tabs>
+
+      <div className="mt-5">
+        {tab === "bags" && (
+          <>
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <StatusBadge tone="Partially Delivered">Partially Delivered</StatusBadge>
+              <StatusBadge tone="Scheduled">Expected 12</StatusBadge>
+              <StatusBadge tone="Delivered">Collected 9</StatusBadge>
+              <StatusBadge tone="Pending">Awaiting Belt Pickup 3</StatusBadge>
+              <StatusBadge tone="Delivery Failed">Delayed - At Checkout 2</StatusBadge>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {bags.map((bag, index) => {
+                const previewBag = {
+                  ...bag,
+                  bagId: bagIdOverrides[bag.key] ?? bag.bagId,
+                  photo: bagPhotos[index % bagPhotos.length],
+                };
+                const { key: bagKey, ...bagCardProps } = previewBag;
+                return <BagCard key={bagKey} {...bagCardProps} onClick={() => onBagClick(previewBag)} />;
+              })}
+            </div>
+          </>
+        )}
+
+        {tab === "issues" && (
+          <BagIssuesPanel onRequestMover={onRequestMover} onRequestDriver={onRequestDriver} />
+        )}
+
+        {tab === "timeline" && <AuditLogTable />}
+
+        {tab === "history" && (
+          <BaggageAdjustmentHistory
+            originallyBooked={BAGGAGE_ORIGINALLY_BOOKED}
+            adjustments={adjustments}
+          />
+        )}
       </div>
     </InfoCard>
   );
@@ -675,12 +881,12 @@ function BagPreviewModal({
   );
 }
 
-function AuditLog() {
+/** Custody & delivery trail — the "Timeline" tab. */
+function AuditLogTable() {
   const columns = "grid-cols-[minmax(160px,0.85fr)_minmax(220px,1.1fr)_minmax(190px,1fr)_minmax(300px,1.4fr)]";
 
   return (
-    <InfoCard title="Custody & Delivery Audit Log">
-      <div className="overflow-x-auto">
+    <div className="overflow-x-auto">
         <div className="min-w-[860px] overflow-hidden rounded-lg border border-[#eaecf0]">
           <div className={`grid w-full ${columns} items-center bg-[#eceff2]`}>
             <AuditHeaderCell>Timestamp</AuditHeaderCell>
@@ -708,9 +914,8 @@ function AuditLog() {
               </div>
             ))}
           </div>
-        </div>
       </div>
-    </InfoCard>
+    </div>
   );
 }
 
@@ -722,7 +927,8 @@ function AuditCell({ children }: { children: ReactNode }) {
   return <div className="flex min-h-[56px] min-w-0 items-center px-3 py-3 text-[13px] font-medium text-[#344054]">{children}</div>;
 }
 
-function BagIssues({
+/** Bags needing attention — the "Issues" tab. */
+function BagIssuesPanel({
   onRequestMover,
   onRequestDriver,
 }: {
@@ -730,11 +936,12 @@ function BagIssues({
   onRequestDriver: () => void;
 }) {
   return (
-    <InfoCard
-      title="Bag Issues"
-      description="1 bag(s) pending collection - requires attention"
-      titleTrailing={<RecentUpdateMark label="Task status synced" />}
-      action={
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-[14px] font-medium text-[#667085]">
+          1 bag pending collection — requires attention
+          <RecentUpdateMark label="Task status synced" />
+        </p>
         <div className="flex flex-wrap gap-2">
           <Button className="bg-[#f97316] hover:brightness-95" onClick={onRequestMover}>
             Request Mover to Pickup (3)
@@ -743,8 +950,8 @@ function BagIssues({
             Request Driver to Deliver
           </Button>
         </div>
-      }
-    >
+      </div>
+
       <article className="overflow-hidden rounded-lg border border-[#d5dde2] bg-white">
         <div className="flex items-center justify-between gap-3 border-b border-[#d5dde2] bg-[#f9fafb] px-4 py-3">
           <div>
@@ -765,7 +972,7 @@ function BagIssues({
           <Field label="Location" value="King Abdulaziz Airport, Terminal 1" icon={Pin} />
         </div>
       </article>
-    </InfoCard>
+    </div>
   );
 }
 
@@ -1132,11 +1339,14 @@ function Field({
   value,
   wide,
   icon: Icon,
+  action,
 }: {
   label: string;
   value: ReactNode;
   wide?: boolean;
   icon?: typeof Calendar;
+  /** Rendered beside the value — for fields an admin can change in place. */
+  action?: ReactNode;
 }) {
   return (
     <div className={wide ? "lg:col-span-2" : undefined}>
@@ -1144,7 +1354,10 @@ function Field({
         {Icon && <Icon width={14} height={14} />}
         {label}
       </p>
-      <div className="mt-1 text-[14px] font-semibold text-[#22292f]">{value}</div>
+      <div className="mt-1 flex items-center gap-2.5 text-[14px] font-semibold text-[#22292f]">
+        {value}
+        {action}
+      </div>
     </div>
   );
 }

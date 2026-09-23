@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Radio, RadioGroup } from "@/components/ui/radio-group";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Desk, DeskStatus } from "@/data";
+import { setFlash } from "@/lib/flash";
 
 const airports = [
   "King Abdulaziz International Airport - Terminal 1",
@@ -31,7 +32,7 @@ export function EditDeskBoard({ desk, deskIndex }: { desk: Desk; deskIndex: numb
     <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}>
       <FlowPageHeader
         title="Edit Desk"
-        actions={<><EditDeleteAction title="Desk" label={desk.name} onDeleted={() => router.push("/desks")} /><Button color="secondary" onClick={() => router.push(detailHref)}>Cancel</Button><Button disabled={!canSave} onClick={() => router.push(detailHref)}>Save Changes</Button></>}
+        actions={<><EditDeleteAction title="Desk" label={desk.name} onDeleted={() => { setFlash(`${desk.name} deleted successfully`); router.push("/desks"); }} /><Button color="secondary" onClick={() => router.push(detailHref)}>Cancel</Button><Button disabled={!canSave} onClick={() => { setFlash(`${name} updated successfully`); router.push(detailHref); }}>Update</Button></>}
       />
       <section className="rounded-lg border border-[#d5dde2] bg-white p-5">
         <h2 className="text-[18px] font-semibold text-brand">Desk Information</h2>

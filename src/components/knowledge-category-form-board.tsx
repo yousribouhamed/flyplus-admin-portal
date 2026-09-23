@@ -6,6 +6,8 @@ import { Button } from "@/components/base/button";
 import { EditDeleteAction } from "@/components/edit-delete-action";
 import { FlowPageHeader } from "@/components/flow-page-header";
 import type { KnowledgeCategory } from "@/components/knowledge-category-data";
+import { setFlash } from "@/lib/flash";
+import { markDeleted } from "@/lib/deleted-records";
 
 const CATEGORY_COLORS = ["#4f7ee8", "#7c55e7", "#50b4ce", "#f0a938", "#56b986", "#e5534b", "#5d5de6"];
 
@@ -36,15 +38,22 @@ export function KnowledgeCategoryFormBoard({ category }: { category?: KnowledgeC
             <EditDeleteAction
               title="Category"
               label={category?.name ?? name}
-              onDeleted={() => router.push("/knowledge-base?tab=categories")}
+              onDeleted={() => {
+                if (category) markDeleted("category", category.slug);
+                setFlash(`${category?.name ?? name} deleted successfully`);
+                router.push("/knowledge-base?tab=categories");
+              }}
             />
           )}
           <Button color="secondary" onClick={() => router.push(returnHref)}>Cancel</Button>
           <Button
             disabled={!name.trim()}
-            onClick={() => router.push(category ? `/knowledge-base/categories/${category.slug}` : "/knowledge-base?tab=categories")}
+            onClick={() => {
+              setFlash(`${name} ${isEditing ? "updated" : "added"} successfully`);
+              router.push(category ? `/knowledge-base/categories/${category.slug}` : "/knowledge-base?tab=categories");
+            }}
           >
-            {isEditing ? "Save Changes" : "Add Category"}
+            {isEditing ? "Update" : "Add Category"}
           </Button>
           </>
         }

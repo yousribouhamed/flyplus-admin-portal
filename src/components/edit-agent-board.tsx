@@ -15,6 +15,8 @@ import {
   type UploadKey,
 } from "@/components/add-agent-board";
 import type { Agent, AgentStatus } from "@/data";
+import { setFlash } from "@/lib/flash";
+import { markDeleted } from "@/lib/deleted-records";
 
 function buildInitialForm(agent: Agent): AgentForm {
   const [firstName = "", ...rest] = agent.name.split(" ");
@@ -77,6 +79,7 @@ export function EditAgentBoard({ agent }: { agent: Agent }) {
     setSaving(true);
     setTimeout(() => {
       setSaving(false);
+      setFlash(`${agent.name} updated successfully`);
       goToView();
     }, 700);
   };
@@ -91,7 +94,7 @@ export function EditAgentBoard({ agent }: { agent: Agent }) {
               Cancel
             </Button>
             <Button onClick={handleSave} disabled={!canSave || saving}>
-              {saving ? "Saving…" : "Save Changes"}
+              {saving ? "Saving…" : "Update"}
             </Button>
           </>
         }
@@ -108,7 +111,11 @@ export function EditAgentBoard({ agent }: { agent: Agent }) {
               statusLabel="Agent status"
               deleteTitle="Agent"
               deleteLabel={agent.name}
-              onDeleted={() => router.push("/agent-management")}
+              onDeleted={() => {
+                setFlash(`${agent.name} deleted successfully`);
+                markDeleted("agent", agent.id);
+                router.push("/agent-management");
+              }}
             />
           }
         />

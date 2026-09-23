@@ -80,7 +80,7 @@ function getFlightDetails(index: number) {
   return flightDetails[index % flightDetails.length];
 }
 
-function getServiceType(booking: Booking): ServiceType {
+export function getServiceType(booking: Booking): ServiceType {
   if (booking.service === "Door to Door") return "Door-to-Door";
   return booking.service === "Departure" ? "Door-to-Airport" : "Airport-to-Door";
 }

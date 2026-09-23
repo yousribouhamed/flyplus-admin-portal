@@ -6,7 +6,7 @@ import { Button } from "@/components/base/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { OTPField, OTPFieldInput } from "@/components/ui/otp-field";
+import { OtpCodeField } from "@/components/otp-code-field";
 import {
   Dialog,
   DialogClose,
@@ -100,14 +100,7 @@ function VerifyGate({ link, onVerified }: { link: BookingLink; onVerified: () =>
 
           {sent ? (
             <div className="mt-6 grid gap-4">
-              <OTPField value={code} onValueChange={setCode} length={6} size="lg" className="justify-between gap-2">
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <OTPFieldInput
-                    key={index}
-                    className="size-12 rounded-xl text-[18px] font-semibold sm:size-12"
-                  />
-                ))}
-              </OTPField>
+              <OtpCodeField value={code} onValueChange={setCode} label="Verification code" />
               <Button className="w-full justify-center" disabled={code.length !== 6} onClick={onVerified}>
                 Verify &amp; continue
               </Button>
@@ -376,6 +369,30 @@ function PassengerRow({
                 <FieldLabel>Room</FieldLabel>
                 <Input value={passenger.room} onChange={(e) => onChange({ ...passenger, room: e.target.value })} />
               </Field>
+              <Field>
+                <FieldLabel>Gender</FieldLabel>
+                <NativeSelect
+                  value={passenger.gender ?? ""}
+                  onChange={(value) => onChange({ ...passenger, gender: value })}
+                  ariaLabel="Gender"
+                >
+                  <option value="" disabled>
+                    Select gender
+                  </option>
+                  {GENDERS.map((item) => (
+                    <option key={item} value={item} className="text-[#22292f]">
+                      {item}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+              <Field>
+                <FieldLabel>Area</FieldLabel>
+                <Input
+                  value={passenger.area ?? ""}
+                  onChange={(e) => onChange({ ...passenger, area: e.target.value })}
+                />
+              </Field>
             </div>
           )}
 
@@ -433,8 +450,14 @@ function PassengerRow({
 /* -------------------------------------------------------------------------- */
 
 const MAX_BAG_PHOTO_BYTES = 10 * 1024 * 1024;
-/** Used when the customer skips the photo — the bag card still needs an image. */
-const BAG_PHOTO_PLACEHOLDER = "/bag-photo-navy.jpg";
+
+/** Stand-ins for when the customer skips the photo — the bag card still needs an image. */
+const BAG_PHOTO_PLACEHOLDERS = ["/bag-photo-navy.jpg", "/bag-photo-black.jpg", "/bag-photo-red.jpg"];
+
+/** Picked in an event handler, never during render, so it can't desync hydration. */
+function randomBagPhoto() {
+  return BAG_PHOTO_PLACEHOLDERS[Math.floor(Math.random() * BAG_PHOTO_PLACEHOLDERS.length)];
+}
 
 function NativeSelect({
   value,
@@ -448,12 +471,16 @@ function NativeSelect({
   ariaLabel: string;
 }) {
   return (
-    <div className="relative">
+    <div className="relative w-full">
+      {/* Sized and styled from the same tokens as `ui/input` so a select and a
+          text field are indistinguishable in a shared form grid. */}
       <select
         value={value}
         aria-label={ariaLabel}
         onChange={(event) => onChange(event.target.value)}
-        className={`h-11 w-full appearance-none rounded-lg bg-white pl-3 pr-10 text-[14px] font-medium outline-none shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset transition duration-100 ease-linear focus:ring-2 focus:ring-brand ${value ? "text-[#22292f]" : "text-[#98a2b3]"}`}
+        className={`h-9 w-full appearance-none rounded-lg border border-input bg-background pl-3 pr-9 text-base leading-9 shadow-xs/5 outline-none transition-shadow focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/24 sm:h-8 sm:text-sm sm:leading-8 ${
+          value ? "text-foreground" : "text-muted-foreground/72"
+        }`}
       >
         {children}
       </select>
@@ -524,11 +551,25 @@ function AddBagDialog({
   const preset = presetPassengerId ? passengers.find((p) => p.id === presetPassengerId) : undefined;
   const presetManifest = preset ? manifest.find((entry) => entry.pnr === preset.pnr) : undefined;
 
-  const selectedManifest = presetManifest ?? manifest.find((entry) => entry.id === manifestId);
-  const selectedPassenger = preset ?? passengers.find((p) => p.id === passengerId);
+  /**
+   * Group bookings normally resolve against the agency manifest, but a customer
+   * can add a passenger the agency never listed. Those people have no manifest
+   * entry, so the picker offers them too — otherwise they could never be given
+   * a bag, and opening this dialog from their row silently attached the bag to
+   * whichever manifest name was picked instead.
+   */
+  const extraPassengers = isGroup
+    ? passengers.filter((p) => !manifest.some((entry) => entry.pnr === p.pnr))
+    : passengers;
 
-  const ready =
-    barcode.trim() !== "" && (isGroup ? Boolean(selectedManifest) : Boolean(selectedPassenger));
+  const selectedManifest = presetManifest ?? manifest.find((entry) => entry.id === manifestId);
+  const selectedPassenger =
+    preset ?? passengers.find((p) => p.id === passengerId);
+
+  /** In group mode a preset passenger with no manifest entry still counts. */
+  const resolvedTarget = selectedManifest ?? selectedPassenger;
+
+  const ready = barcode.trim() !== "" && Boolean(resolvedTarget);
 
   const close = (next: boolean) => {
     onOpenChange(next);
@@ -569,20 +610,44 @@ function AddBagDialog({
             {isGroup ? (
               <Field>
                 <FieldLabel>Passenger</FieldLabel>
-                {presetManifest ? (
+                {preset ? (
                   <p className="rounded-lg bg-[#f9fafb] px-3 py-2.5 text-[14px] font-semibold text-[#22292f]">
-                    {presetManifest.name}
+                    {presetManifest?.name ?? preset.name ?? "Unnamed passenger"}
                   </p>
                 ) : (
-                  <NativeSelect value={manifestId} onChange={setManifestId} ariaLabel="Passenger">
+                  <NativeSelect
+                    value={manifestId || passengerId}
+                    onChange={(next) => {
+                      // One control, two sources — route the value to the right one.
+                      if (manifest.some((entry) => entry.id === next)) {
+                        setManifestId(next);
+                        setPassengerId("");
+                      } else {
+                        setPassengerId(next);
+                        setManifestId("");
+                      }
+                    }}
+                    ariaLabel="Passenger"
+                  >
                     <option value="" disabled>
                       Select passenger
                     </option>
-                    {manifest.map((entry) => (
-                      <option key={entry.id} value={entry.id} className="text-[#22292f]">
-                        {entry.name} · PNR {entry.pnr}
-                      </option>
-                    ))}
+                    <optgroup label="From your agency's list">
+                      {manifest.map((entry) => (
+                        <option key={entry.id} value={entry.id} className="text-[#22292f]">
+                          {entry.name} · PNR {entry.pnr}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {extraPassengers.length > 0 && (
+                      <optgroup label="Added by you">
+                        {extraPassengers.map((entry) => (
+                          <option key={entry.id} value={entry.id} className="text-[#22292f]">
+                            {entry.name || "Unnamed passenger"} · PNR {entry.pnr}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </NativeSelect>
                 )}
               </Field>
@@ -698,9 +763,9 @@ function AddBagDialog({
               onSubmit({
                 barcode: barcode.trim(),
                 note: note.trim(),
-                photoUrl: photo?.url ?? BAG_PHOTO_PLACEHOLDER,
+                photoUrl: photo?.url ?? randomBagPhoto(),
                 manifestId: selectedManifest?.id ?? "",
-                passengerId: selectedPassenger?.id ?? "",
+                passengerId: selectedManifest ? "" : (selectedPassenger?.id ?? ""),
               });
               // The object URL is now owned by the bag — don't revoke it on close.
               setPhoto(null);
@@ -708,6 +773,171 @@ function AddBagDialog({
             }}
           >
             Add bag
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Add passenger                                                               */
+/* -------------------------------------------------------------------------- */
+
+const GENDERS = ["Male", "Female", "Prefer not to say"];
+
+export interface NewPassengerInput {
+  name: string;
+  gender: string;
+  passport: string;
+  pnr: string;
+  room: string;
+  area: string;
+}
+
+function OptionalLabel({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex w-full items-center justify-between gap-3">
+      <FieldLabel>{children}</FieldLabel>
+      {/* leading-4 matches FieldLabel so an optional field lines up with a required one. */}
+      <span className="text-[13px] leading-4 font-medium text-[#98a2b3]">Optional</span>
+    </div>
+  );
+}
+
+/**
+ * Adding someone the agency never listed. Name and passport are the two things
+ * a bag cannot travel without; everything else can be filled in later from the
+ * passenger row.
+ */
+function AddPassengerDialog({
+  open,
+  onOpenChange,
+  onAdd,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onAdd: (input: NewPassengerInput) => void;
+}) {
+  const [name, setName] = useState("");
+  const [gender, setGender] = useState("");
+  const [passport, setPassport] = useState("");
+  const [pnr, setPnr] = useState("");
+  const [room, setRoom] = useState("");
+  const [area, setArea] = useState("");
+
+  const ready = name.trim() !== "" && passport.trim() !== "";
+
+  const close = (next: boolean) => {
+    onOpenChange(next);
+    if (!next) {
+      setName("");
+      setGender("");
+      setPassport("");
+      setPnr("");
+      setRoom("");
+      setArea("");
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="max-w-[560px]">
+        <DialogHeader>
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eff6ff] text-brand">
+              <UserPlus className="size-5" aria-hidden="true" />
+            </span>
+            <DialogTitle>Add Passenger Details</DialogTitle>
+          </div>
+          <DialogDescription>
+            Add someone who isn&apos;t on your agency&apos;s passenger list.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel scrollFade={false}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field>
+              <FieldLabel>
+                Name <span className="text-error-primary">*</span>
+              </FieldLabel>
+              <Input
+                value={name}
+                autoFocus
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Enter passenger name"
+              />
+            </Field>
+
+            <Field>
+              <OptionalLabel>Gender</OptionalLabel>
+              <NativeSelect value={gender} onChange={setGender} ariaLabel="Gender">
+                <option value="" disabled>
+                  Select gender
+                </option>
+                {GENDERS.map((item) => (
+                  <option key={item} value={item} className="text-[#22292f]">
+                    {item}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+
+            <Field>
+              <FieldLabel>
+                Passport Number <span className="text-error-primary">*</span>
+              </FieldLabel>
+              <Input
+                value={passport}
+                onChange={(event) => setPassport(event.target.value.toUpperCase())}
+                placeholder="Enter passport no"
+              />
+            </Field>
+
+            <Field>
+              <OptionalLabel>PNR</OptionalLabel>
+              <Input
+                value={pnr}
+                onChange={(event) => setPnr(event.target.value.toUpperCase())}
+                placeholder="Enter PNR number"
+              />
+            </Field>
+
+            <Field>
+              <OptionalLabel>Room Number</OptionalLabel>
+              <Input
+                value={room}
+                onChange={(event) => setRoom(event.target.value)}
+                placeholder="Enter room number"
+              />
+            </Field>
+
+            <Field>
+              <OptionalLabel>Area Number</OptionalLabel>
+              <Input
+                value={area}
+                onChange={(event) => setArea(event.target.value)}
+                placeholder="Enter area number"
+              />
+            </Field>
+          </div>
+        </DialogPanel>
+        <DialogFooter>
+          <DialogClose render={<Button color="secondary">Dismiss</Button>} />
+          <Button
+            disabled={!ready}
+            onClick={() => {
+              onAdd({
+                name: name.trim(),
+                gender,
+                passport: passport.trim(),
+                pnr: pnr.trim(),
+                room: room.trim(),
+                area: area.trim(),
+              });
+              close(false);
+            }}
+          >
+            Add Passenger
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -732,14 +962,20 @@ interface BagRow {
 function BagListView({
   rows,
   duplicateBarcodes,
-  onNoteChange,
+  passengers,
+  onUpdate,
+  onReassign,
   onRemove,
 }: {
   rows: BagRow[];
   duplicateBarcodes: Set<string>;
-  onNoteChange: (passengerId: string, bagId: string, note: string) => void;
+  passengers: BookingLinkPassenger[];
+  onUpdate: (passengerId: string, bagId: string, patch: Partial<BookingLinkPassenger["bags"][number]>) => void;
+  onReassign: (fromPassengerId: string, bagId: string, toPassengerId: string) => void;
   onRemove: (passengerId: string, bagId: string) => void;
 }) {
+  const [editing, setEditing] = useState<BagRow | null>(null);
+
   if (rows.length === 0) {
     return (
       <div className="grid min-h-32 place-items-center rounded-xl border border-dashed border-[#cfd8e3] bg-white px-4 text-center">
@@ -754,56 +990,219 @@ function BagListView({
   }
 
   return (
-    <ul className="grid gap-2.5">
-      {rows.map(({ bag, passenger }) => {
-        const duplicate = duplicateBarcodes.has(bag.barcode);
+    <>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {rows.map((row) => (
+          <BagReviewCard
+            key={`${row.passenger.id}-${row.bag.id}`}
+            row={row}
+            duplicate={duplicateBarcodes.has(row.bag.barcode)}
+            onEdit={() => setEditing(row)}
+            onRemove={() => onRemove(row.passenger.id, row.bag.id)}
+          />
+        ))}
+      </ul>
 
-        return (
-          <li
-            key={`${passenger.id}-${bag.id}`}
-            className={`flex flex-wrap items-start gap-4 rounded-xl border bg-white p-4 ${
-              duplicate ? "border-[#fec84b]" : "border-[#eaecf0]"
-            }`}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={bag.photoUrl}
-              alt={`Bag ${bag.barcode}`}
-              className="size-16 shrink-0 rounded-lg object-cover"
-            />
+      <EditBagDialog
+        row={editing}
+        passengers={passengers}
+        onClose={() => setEditing(null)}
+        onUpdate={onUpdate}
+        onReassign={onReassign}
+      />
+    </>
+  );
+}
 
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[15px] font-semibold text-[#101828]">{bag.barcode}</p>
-                {duplicate && (
-                  <span className="rounded-full bg-[#fffaeb] px-2.5 py-1 text-[12px] font-semibold text-[#b54708]">
-                    Duplicate tag
-                  </span>
-                )}
+/**
+ * Photo-forward bag card. The photo is the thing a driver matches against, so
+ * it leads at a size you can actually recognise a bag in; the tag rides on top
+ * of it, and everything else is supporting metadata.
+ */
+function BagReviewCard({
+  row,
+  duplicate,
+  onEdit,
+  onRemove,
+}: {
+  row: BagRow;
+  duplicate: boolean;
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
+  const { bag, passenger } = row;
+
+  return (
+    <li
+      className={`group flex flex-col overflow-hidden rounded-xl border bg-white transition duration-100 ease-linear hover:shadow-[0_4px_16px_rgba(16,24,40,0.08)] ${
+        duplicate ? "border-[#fec84b]" : "border-[#eaecf0]"
+      }`}
+    >
+      <div className="relative">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={bag.photoUrl} alt={`Bag ${bag.barcode}`} className="aspect-[4/3] w-full object-cover" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/65 to-transparent" />
+
+        <span className="absolute bottom-3 left-3 rounded-lg bg-white/95 px-2.5 py-1 text-[13px] font-semibold text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.12)]">
+          {bag.barcode}
+        </span>
+
+        {duplicate && (
+          <span className="absolute left-3 top-3 rounded-full bg-[#fffaeb] px-2.5 py-1 text-[12px] font-semibold text-[#b54708] shadow-[0_1px_2px_rgba(16,24,40,0.12)]">
+            Duplicate tag
+          </span>
+        )}
+
+        <button
+          type="button"
+          aria-label={`Remove ${bag.barcode}`}
+          onClick={onRemove}
+          className="absolute right-3 top-3 grid size-8 place-items-center rounded-lg bg-white/95 text-[#b42318] shadow-[0_1px_2px_rgba(16,24,40,0.12)] transition duration-100 ease-linear hover:bg-[#fef3f2]"
+        >
+          <Trash2 className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-semibold text-[#101828]">
+            {passenger.name || "Unnamed passenger"}
+          </p>
+          <p className="mt-0.5 truncate text-[12px] font-medium text-[#667085]">
+            PNR {passenger.pnr}
+            {passenger.hotel && ` · ${passenger.hotel}`}
+            {passenger.room && ` · Room ${passenger.room}`}
+          </p>
+        </div>
+
+        {bag.note ? (
+          <p className="rounded-lg bg-[#f9fafb] px-3 py-2 text-[13px] font-medium leading-5 text-[#475467]">
+            {bag.note}
+          </p>
+        ) : (
+          <p className="text-[13px] font-medium text-[#98a2b3]">No note added</p>
+        )}
+
+        <Button color="secondary" className="mt-auto w-full justify-center" onClick={onEdit}>
+          Edit bag
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+/** Everything about one bag, editable in one place — tag, owner, photo, note. */
+function EditBagDialog({
+  row,
+  passengers,
+  onClose,
+  onUpdate,
+  onReassign,
+}: {
+  row: BagRow | null;
+  passengers: BookingLinkPassenger[];
+  onClose: () => void;
+  onUpdate: (passengerId: string, bagId: string, patch: Partial<BookingLinkPassenger["bags"][number]>) => void;
+  onReassign: (fromPassengerId: string, bagId: string, toPassengerId: string) => void;
+}) {
+  const [barcode, setBarcode] = useState("");
+  const [note, setNote] = useState("");
+  const [owner, setOwner] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const key = row ? `${row.passenger.id}-${row.bag.id}` : null;
+
+  // Seed the form the first time a given bag opens, without an effect.
+  if (row && key && key !== loadedFor) {
+    setLoadedFor(key);
+    setBarcode(row.bag.barcode);
+    setNote(row.bag.note);
+    setOwner(row.passenger.id);
+    setPhotoUrl(row.bag.photoUrl);
+  }
+
+  const close = () => {
+    setLoadedFor(null);
+    onClose();
+  };
+
+  const save = () => {
+    if (!row) return;
+    onUpdate(row.passenger.id, row.bag.id, { barcode: barcode.trim(), note: note.trim(), photoUrl });
+    if (owner !== row.passenger.id) onReassign(row.passenger.id, row.bag.id, owner);
+    close();
+  };
+
+  return (
+    <Dialog open={row !== null} onOpenChange={(next) => { if (!next) close(); }}>
+      <DialogContent className="max-w-[480px]">
+        <DialogHeader>
+          <DialogTitle>Edit bag</DialogTitle>
+          <DialogDescription>Update the tag, owner, photo or note for this bag.</DialogDescription>
+        </DialogHeader>
+        <DialogPanel scrollFade={false}>
+          <div className="grid gap-4">
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photoUrl} alt="Bag" className="size-20 shrink-0 rounded-lg object-cover" />
+              <div>
+                <Button color="secondary" onClick={() => photoInputRef.current?.click()}>
+                  Replace photo
+                </Button>
+                <p className="mt-1.5 text-[12px] font-medium text-[#98a2b3]">JPG or PNG, up to 10MB</p>
               </div>
-              <p className="mt-0.5 truncate text-[12px] font-medium text-[#667085]">
-                {passenger.name || "Unnamed passenger"} · PNR {passenger.pnr}
-              </p>
-              <Textarea
-                value={bag.note}
-                onChange={(event) => onNoteChange(passenger.id, bag.id, event.target.value)}
-                placeholder="Add a note (optional)"
-                className="mt-3 min-h-[52px] resize-none text-[13px]"
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                aria-label="Replace bag photo"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file || !file.type.startsWith("image/") || file.size > MAX_BAG_PHOTO_BYTES) return;
+                  setPhotoUrl(URL.createObjectURL(file));
+                }}
               />
             </div>
 
-            <button
-              type="button"
-              aria-label={`Remove ${bag.barcode}`}
-              onClick={() => onRemove(passenger.id, bag.id)}
-              className="grid size-8 shrink-0 place-items-center rounded-md text-[#b42318] transition duration-100 ease-linear hover:bg-[#fef3f2]"
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+            <Field>
+              <FieldLabel>Bag tag / barcode</FieldLabel>
+              <Input value={barcode} onChange={(event) => setBarcode(event.target.value.toUpperCase())} />
+            </Field>
+
+            <Field>
+              <FieldLabel>Passenger</FieldLabel>
+              <NativeSelect value={owner} onChange={setOwner} ariaLabel="Passenger">
+                {passengers.map((entry) => (
+                  <option key={entry.id} value={entry.id} className="text-[#22292f]">
+                    {entry.name || "Unnamed passenger"} · PNR {entry.pnr}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+
+            <Field>
+              <FieldLabel>Note (optional)</FieldLabel>
+              <Textarea
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Fragile, oversized, colour…"
+                className="min-h-[64px] resize-none"
+              />
+            </Field>
+          </div>
+        </DialogPanel>
+        <DialogFooter>
+          <DialogClose render={<Button color="secondary">Cancel</Button>} />
+          <Button disabled={barcode.trim() === ""} onClick={save}>
+            Save changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -816,12 +1215,12 @@ export function BookingLinkBoard({ link }: { link: BookingLink }) {
   const [passengers, setPassengers] = useState(link.passengers);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [onlyIncomplete, setOnlyIncomplete] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [addBagFor, setAddBagFor] = useState<string | null>(null);
   const [addBagOpen, setAddBagOpen] = useState(false);
+  const [addPassengerOpen, setAddPassengerOpen] = useState(false);
   const [view, setView] = useState<"passenger" | "bag">("passenger");
 
   const isGroup = link.bookingMode === "Group";
@@ -836,13 +1235,12 @@ export function BookingLinkBoard({ link }: { link: BookingLink }) {
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     return passengers.filter((p) => {
-      if (onlyIncomplete && isDone(p)) return false;
       if (!term) return true;
       return [p.name, p.pnr, p.hotel, p.room, ...p.bags.map((b) => b.barcode)].some((v) =>
         v.toLowerCase().includes(term),
       );
     });
-  }, [passengers, query, onlyIncomplete]);
+  }, [passengers, query]);
 
   const updatePassenger = (next: BookingLinkPassenger) =>
     setPassengers((current) => current.map((p) => (p.id === next.id ? next : p)));
@@ -871,14 +1269,30 @@ export function BookingLinkBoard({ link }: { link: BookingLink }) {
     return new Set([...seen.entries()].filter(([, count]) => count > 1).map(([barcode]) => barcode));
   }, [passengers]);
 
-  const setBagNote = (passengerId: string, bagId: string, note: string) =>
+  const updateBag = (
+    passengerId: string,
+    bagId: string,
+    patch: Partial<BookingLinkPassenger["bags"][number]>,
+  ) =>
     setPassengers((current) =>
       current.map((p) =>
         p.id === passengerId
-          ? { ...p, bags: p.bags.map((bag) => (bag.id === bagId ? { ...bag, note } : bag)) }
+          ? { ...p, bags: p.bags.map((bag) => (bag.id === bagId ? { ...bag, ...patch } : bag)) }
           : p,
       ),
     );
+
+  /** Move a bag to a different passenger — the usual fix for a mis-scanned tag. */
+  const reassignBag = (fromPassengerId: string, bagId: string, toPassengerId: string) =>
+    setPassengers((current) => {
+      const bag = current.find((p) => p.id === fromPassengerId)?.bags.find((item) => item.id === bagId);
+      if (!bag) return current;
+      return current.map((p) => {
+        if (p.id === fromPassengerId) return { ...p, bags: p.bags.filter((item) => item.id !== bagId) };
+        if (p.id === toPassengerId) return { ...p, bags: [...p.bags, bag] };
+        return p;
+      });
+    });
 
   const removeBag = (passengerId: string, bagId: string) =>
     setPassengers((current) =>
@@ -887,11 +1301,22 @@ export function BookingLinkBoard({ link }: { link: BookingLink }) {
       ),
     );
 
-  const addPassenger = () => {
+  const addPassenger = (input: NewPassengerInput) => {
     const id = `p${passengers.length + 1}-${passengers.length}`;
     setPassengers((current) => [
       ...current,
-      { id, name: "", passport: "", pnr: link.pnr, hotel: link.departureAddress, room: "", bags: [] },
+      {
+        id,
+        name: input.name,
+        passport: input.passport,
+        // No per-passenger PNR? The group PNR is the accepted fallback.
+        pnr: input.pnr || link.pnr,
+        hotel: link.departureAddress,
+        room: input.room,
+        gender: input.gender,
+        area: input.area,
+        bags: [],
+      },
     ]);
     setExpandedId(id);
   };
@@ -1015,7 +1440,36 @@ export function BookingLinkBoard({ link }: { link: BookingLink }) {
             />
           </div>
 
+          {/* Row 1 — find something, or add something */}
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-white px-3 shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset sm:max-w-[340px]">
+              <Search width={16} height={16} className="shrink-0 text-[#98a2b3]" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search by bag tag, PNR, or passenger"
+                aria-label="Search passengers and bags"
+                className="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-[#98a2b3]"
+              />
+            </div>
+            <div className="ms-auto flex flex-wrap items-center gap-2.5">
+              <Button color="secondary" onClick={() => setInviteOpen(true)}>
+                <UserPlus className="size-4" aria-hidden="true" />
+                Invite someone to help
+              </Button>
+              <Button color="secondary" onClick={() => setAddPassengerOpen(true)}>
+                <UserPlus className="size-4" aria-hidden="true" />
+                Add passenger
+              </Button>
+              <Button onClick={() => openAddBag(null)}>
+                <Plus width={16} height={16} />
+                Add bag
+              </Button>
+            </div>
+          </div>
+
+          {/* Row 2 — how the list below is scoped */}
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <Tabs
               selectedKey={view}
               onSelectionChange={(key) => setView(key as "passenger" | "bag")}
@@ -1026,44 +1480,6 @@ export function BookingLinkBoard({ link }: { link: BookingLink }) {
                 <Tabs.Item id="bag">By Bag</Tabs.Item>
               </Tabs.List>
             </Tabs>
-            <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-white px-3 shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset sm:max-w-[300px]">
-              <Search width={16} height={16} className="shrink-0 text-[#98a2b3]" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search by bag tag, PNR, or passenger"
-                aria-label="Search passengers and bags"
-                className="min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none placeholder:text-[#98a2b3]"
-              />
-            </div>
-            {view === "passenger" && (
-            <button
-              type="button"
-              onClick={() => setOnlyIncomplete((current) => !current)}
-              aria-pressed={onlyIncomplete}
-              className={`h-9 shrink-0 rounded-lg px-3 text-[13px] font-semibold transition duration-100 ease-linear ${
-                onlyIncomplete
-                  ? "bg-brand text-white"
-                  : "bg-white text-[#344054] shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#d0d5dd] ring-inset hover:bg-[#f9fafb]"
-              }`}
-            >
-              Needs attention ({passengers.length - completed})
-            </button>
-            )}
-            <div className="ms-auto flex flex-wrap items-center gap-2.5">
-              <Button color="secondary" onClick={() => setInviteOpen(true)}>
-                <UserPlus className="size-4" aria-hidden="true" />
-                Invite someone to help
-              </Button>
-              <Button color="secondary" onClick={addPassenger}>
-                <UserPlus className="size-4" aria-hidden="true" />
-                Add passenger
-              </Button>
-              <Button onClick={() => openAddBag(null)}>
-                <Plus width={16} height={16} />
-                Add bag
-              </Button>
-            </div>
           </div>
         </section>
 
@@ -1071,7 +1487,9 @@ export function BookingLinkBoard({ link }: { link: BookingLink }) {
           <BagListView
             rows={bagRows}
             duplicateBarcodes={duplicateBarcodes}
-            onNoteChange={setBagNote}
+            passengers={passengers}
+            onUpdate={updateBag}
+            onReassign={reassignBag}
             onRemove={removeBag}
           />
         ) : visible.length > 0 ? (
@@ -1092,7 +1510,7 @@ export function BookingLinkBoard({ link }: { link: BookingLink }) {
           <div className="grid min-h-32 place-items-center rounded-xl border border-dashed border-[#cfd8e3] bg-white px-4 text-center">
             <div>
               <p className="text-[14px] font-semibold text-[#344054]">No passengers match</p>
-              <p className="mt-1 text-[12px] font-medium text-[#667085]">Try a different search or clear the filter.</p>
+              <p className="mt-1 text-[12px] font-medium text-[#667085]">Try a different search.</p>
             </div>
           </div>
         )}
@@ -1168,6 +1586,8 @@ export function BookingLinkBoard({ link }: { link: BookingLink }) {
         presetPassengerId={addBagFor}
         onSubmit={addBag}
       />
+
+      <AddPassengerDialog open={addPassengerOpen} onOpenChange={setAddPassengerOpen} onAdd={addPassenger} />
 
       {/* Invite */}
       <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} groupName={link.groupName} />

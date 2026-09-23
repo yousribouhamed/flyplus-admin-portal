@@ -17,3 +17,8 @@ export function readIncidents(): Incident[] {
 export function writeIncidents(incidents: Incident[]) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(incidents));
 }
+
+/** The detail route is indexed, so deletion is by position, not by id. */
+export function deleteIncidentAt(index: number) {
+  writeIncidents(readIncidents().filter((_, position) => position !== index));
+}

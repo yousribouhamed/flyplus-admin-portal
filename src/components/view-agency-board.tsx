@@ -3,12 +3,14 @@
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { StatusBadge } from "@/components/status-badge";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { X } from "lucide-react";
 import { Check } from "@/icons";
 import { capabilityGroups } from "@/components/add-agency-board";
 import type { TravelAgency } from "@/data";
+import { markDeleted } from "@/lib/deleted-records";
 
 const agencyLogs: ActivityLogEntry[] = [
   { actor: "Yousri Bouhamed", action: "updated the booking capabilities", timestamp: "Aug 21, 2026 · 4:12 PM", category: "update" },
@@ -129,7 +131,20 @@ export function ViewAgencyBoard({ agency }: { agency: TravelAgency }) {
 
   return (
     <div className="flex flex-col gap-5 pb-8" style={{ fontFamily: "var(--font-ui)" }}>
-      <InfoCard title="Agency Details" action={<Button onClick={goToEdit}>Edit</Button>}>
+      <InfoCard
+        title="Agency Details"
+        action={
+          <DetailPageActions
+            onEdit={goToEdit}
+            deleteTitle="Agency"
+            deleteLabel={agency.agency}
+            onDeleted={() => {
+              markDeleted("agency", agency.agency);
+              router.push("/travel-agency");
+            }}
+          />
+        }
+      >
         <div className="flex flex-wrap items-start gap-x-10 gap-y-5">
           <div className="flex items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#e9d7fe] text-[15px] font-semibold text-[#6941c6]">

@@ -18,3 +18,7 @@ export function readServiceCoverage(): ServiceCoverage[] {
 export function writeServiceCoverage(coverage: ServiceCoverage[]) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(coverage));
 }
+
+export function deleteServiceCoverage(id: string) {
+  writeServiceCoverage(readServiceCoverage().filter((entry) => entry.id !== id));
+}

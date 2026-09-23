@@ -6,7 +6,7 @@ import { Button } from "@/components/base/button";
 import { FlowPageHeader } from "@/components/flow-page-header";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { OTPField, OTPFieldInput } from "@/components/ui/otp-field";
+import { OtpCodeField } from "@/components/otp-code-field";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProfileData } from "@/components/profile/profile-data";
 
@@ -120,9 +120,9 @@ export function ProfileVerificationBoard({ type }: { type: VerificationType }) {
           <div className="mt-6 max-w-[620px]">
             <p className="text-[15px] font-semibold text-[#22292f]">Enter the verification code</p>
             <p className="mt-2 text-[14px] leading-6 text-[#667085]">We sent a six-digit code to {destination}. Enter it below to confirm the change.</p>
-            <OTPField value={code} onValueChange={setCode} length={6} size="lg" className="mt-5" aria-label={`${type} verification code`}>
-              {Array.from({ length: 6 }).map((_, index) => <OTPFieldInput key={index} />)}
-            </OTPField>
+            <div className="mt-5">
+              <OtpCodeField value={code} onValueChange={setCode} label={`${type} verification code`} />
+            </div>
             <button
               type="button"
               disabled={secondsRemaining > 0}

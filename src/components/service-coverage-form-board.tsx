@@ -11,6 +11,7 @@ import {
   writeServiceCoverage,
 } from "@/lib/service-coverage-store";
 import { ChevronDown, InfoCircle } from "@/icons";
+import { setFlash } from "@/lib/flash";
 
 const airports = [
   {
@@ -182,7 +183,7 @@ export function ServiceCoverageFormBoard({
       : "";
 
   const title = coverageId ? "Edit Service Coverage" : "Add Service Coverage";
-  const submitLabel = coverageId ? "Save Changes" : "Add Service Coverage";
+  const submitLabel = coverageId ? "Update" : "Add Service Coverage";
   const update = (key: keyof FormState, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
   const save = () => {
@@ -201,13 +202,16 @@ export function ServiceCoverageFormBoard({
       ? current.map((item) => (item.id === coverageId ? record : item))
       : [...current, record];
     writeServiceCoverage(next);
-    router.push("/service-coverage");
+    // Both add and update finish on the record itself, not back at the list.
+    setFlash(`${record.airport} ${coverageId ? "updated" : "added"} successfully`);
+    router.push(`/service-coverage/${encodeURIComponent(record.id)}`);
   };
   const remove = () => {
     if (!coverageId) return;
     writeServiceCoverage(
       readServiceCoverage().filter((item) => item.id !== coverageId),
     );
+    setFlash(`${form.airport || coverageId} deleted successfully`);
     router.push("/service-coverage");
   };
 
@@ -247,9 +251,13 @@ export function ServiceCoverageFormBoard({
           )}
           <Button
             color="secondary"
-            onClick={() => router.push("/service-coverage")}
+            onClick={() =>
+              router.push(
+                coverageId ? `/service-coverage/${encodeURIComponent(coverageId)}` : "/service-coverage",
+              )
+            }
           >
-            Dismiss
+            Cancel
           </Button>
           <Button disabled={!isValid} onClick={save}>
             {submitLabel}

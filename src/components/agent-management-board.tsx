@@ -15,6 +15,7 @@ import {
   Plus,
   Search,
 } from "@/icons";
+import { useDeletedIds } from "@/hooks/use-deleted-ids";
 
 const COLS =
   "grid-cols-[minmax(100px,0.6fr)_minmax(180px,1.1fr)_minmax(180px,1.1fr)_minmax(140px,0.85fr)_minmax(150px,0.9fr)_minmax(190px,1.2fr)_minmax(90px,0.5fr)]";
@@ -58,10 +59,11 @@ export function AgentManagementBoard() {
   const [tab, setTab] = useState<TabKey>("all");
   const [agentType, setAgentType] = useState<AgentTypeFilter>("all");
   const [query, setQuery] = useState("");
+  const deletedRows = useDeletedIds("agent");
 
   const agents = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return AGENTS.filter((a) => (tab === "all" ? true : a.status === tab))
+    return AGENTS.filter((a) => !deletedRows.has(a.id)).filter((a) => (tab === "all" ? true : a.status === tab))
       .filter((a) => (agentType === "all" ? true : a.role === agentType))
       .filter(
       (a) =>
@@ -72,7 +74,7 @@ export function AgentManagementBoard() {
         a.nationality.toLowerCase().includes(q) ||
         a.service.toLowerCase().includes(q),
     );
-  }, [tab, agentType, query]);
+  }, [tab, agentType, deletedRows, query]);
 
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>

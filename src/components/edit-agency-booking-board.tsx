@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AgencyBooking } from "@/data";
+import { setFlash } from "@/lib/flash";
 
 const timeSlots = ["06:00 AM", "10:12 AM", "11:15 AM", "11:45 AM", "02:45 PM", "03:45 PM", "08:30 PM"];
 const defaultLocation = "Rosewood Jeddah, Corniche Street, Ash Shati, Jeddah";
@@ -37,7 +38,7 @@ export function EditAgencyBookingBoard({ booking, bookingIndex }: { booking: Age
     <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}>
       <FlowPageHeader title="Edit Agency Booking" actions={<>
         <Button color="secondary" onClick={() => router.push(detailHref)}>Cancel</Button>
-        <Button disabled={!canSave} onClick={() => router.push(detailHref)}>Save Changes</Button>
+        <Button disabled={!canSave} onClick={() => { setFlash(`${groupName} updated successfully`); router.push(detailHref); }}>Update</Button>
       </>} />
 
       <FormSection title="Booking Details" primary>

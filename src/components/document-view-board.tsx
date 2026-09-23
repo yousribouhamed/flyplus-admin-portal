@@ -1,8 +1,11 @@
 "use client";
 
+import { DetailPageActions } from "@/components/detail-page-actions";
+
 import { useRouter } from "next/navigation";
 import { Download, FileText, MoreVertical } from "@/icons";
 import type { KnowledgeDocument } from "@/data";
+import { markDeleted } from "@/lib/deleted-records";
 
 const categoryToneStyles: Record<
   KnowledgeDocument["categoryTone"],
@@ -136,11 +139,16 @@ export function DocumentViewBoard({
             </div>
           </div>
 
-          <PrimaryButton
-            onClick={() => router.push(`/knowledge-base/documents/${documentIndex}/edit`)}
-          >
-            Edit Document
-          </PrimaryButton>
+          <DetailPageActions
+            onEdit={() => router.push(`/knowledge-base/documents/${documentIndex}/edit`)}
+            editLabel="Edit Document"
+            deleteTitle="Document"
+            deleteLabel={document.title}
+            onDeleted={() => {
+              markDeleted("document", documentIndex);
+              router.push("/knowledge-base");
+            }}
+          />
         </div>
 
         <div className="mt-8 grid min-h-[520px] place-items-center rounded-lg border border-dashed border-[#cfd8e3] bg-[#fbfcfd] text-[14px] font-semibold text-[#7890a5]">

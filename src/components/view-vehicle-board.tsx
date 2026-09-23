@@ -4,7 +4,9 @@ import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import type { Vehicle } from "@/data";
+import { markDeleted } from "@/lib/deleted-records";
 
 function InfoCard({
   title,
@@ -61,7 +63,18 @@ export function ViewVehicleBoard({ vehicle }: { vehicle: Vehicle }) {
     <div className="flex flex-col gap-5 pb-8" style={{ fontFamily: "var(--font-ui)" }}>
       <InfoCard
         title="Vehicle Details"
-        action={<Button onClick={() => router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}/edit`)}>Edit Vehicle</Button>}
+        action={
+          <DetailPageActions
+            onEdit={() => router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}/edit`)}
+            editLabel="Edit Vehicle"
+            deleteTitle="Vehicle"
+            deleteLabel={vehicle.plate}
+            onDeleted={() => {
+              markDeleted("vehicle", vehicle.plate);
+              router.push("/vehicles");
+            }}
+          />
+        }
       >
         <FieldGrid>
           <Field label="Vehicle Name" value={vehicle.name} />

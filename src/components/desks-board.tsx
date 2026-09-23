@@ -16,6 +16,7 @@ import {
   Plus,
   Search,
 } from "@/icons";
+import { useDeletedIds } from "@/hooks/use-deleted-ids";
 
 const COLS =
   "grid-cols-[minmax(240px,1.3fr)_minmax(280px,1.5fr)_minmax(120px,0.7fr)_minmax(210px,1fr)_minmax(140px,0.8fr)_minmax(90px,0.5fr)]";
@@ -44,18 +45,19 @@ export function DesksBoard() {
   const [tab, setTab] = useState<TabKey>("all");
   const [query, setQuery] = useState("");
   const [allDesks, setAllDesks] = useState(DESKS);
+  const deletedRows = useDeletedIds("desk");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   const desks = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return allDesks.filter((d) => (tab === "all" ? true : d.status === tab)).filter(
+    return allDesks.filter((d) => !deletedRows.has(String(DESKS.indexOf(d)))).filter((d) => (tab === "all" ? true : d.status === tab)).filter(
       (d) =>
         !q ||
         d.name.toLowerCase().includes(q) ||
         d.airport.toLowerCase().includes(q) ||
         d.type.toLowerCase().includes(q),
     );
-  }, [allDesks, tab, query]);
+  }, [allDesks, deletedRows, tab, query]);
 
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>

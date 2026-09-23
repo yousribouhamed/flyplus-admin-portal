@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import type { Role } from "@/data";
 import { ChevronDown } from "@/icons";
+import { markDeleted } from "@/lib/deleted-records";
 
 const permissionAreas = ["Vehicle", "Airport", "Jobs", "Bookings", "Desk", "Roles", "Users", "Left Behind"];
 const permissionActions = ["Create", "Update", "View", "Delete"] as const;
@@ -30,7 +32,15 @@ export function RoleDetailBoard({ role }: { role: Role }) {
   return (
     <div className="flex flex-col gap-4 pb-8" style={{ fontFamily: "var(--font-ui)" }}>
       <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
-        <div className="flex items-center justify-between gap-4"><h1 className="text-[18px] font-semibold text-brand">Role Details</h1><Button onClick={() => router.push(`/roles/${encodeURIComponent(role.name)}/edit`)}>Edit</Button></div>
+        <div className="flex items-center justify-between gap-4"><h1 className="text-[18px] font-semibold text-brand">Role Details</h1><DetailPageActions
+          onEdit={() => router.push(`/roles/${encodeURIComponent(role.name)}/edit`)}
+          deleteTitle="Role"
+          deleteLabel={role.name}
+          onDeleted={() => {
+            markDeleted("role", role.name);
+            router.push("/roles");
+          }}
+        /></div>
         <dl className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <Detail label="Role name" value={role.name} />
           <Detail label="Assign user" value="Hina Tariq" />

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { type IncidentSeverity, type IncidentStage } from "@/data";
 import { readIncidents, writeIncidents } from "@/lib/incident-store";
 import { Trash, Upload } from "@/icons";
+import { setFlash } from "@/lib/flash";
 
 const statusOptions: Array<{ value: IncidentStage; label: string }> = [
   { value: "new", label: "New" },
@@ -79,7 +80,9 @@ export function AddIncidentBoard() {
         photos: [],
       },
     ]);
-    router.push("/incidents");
+    // The new incident is appended, so its index is the previous length.
+    setFlash(`Incident INC-${nextNumber} added successfully`);
+    router.push(`/incidents/${current.length}`);
   };
 
   return (

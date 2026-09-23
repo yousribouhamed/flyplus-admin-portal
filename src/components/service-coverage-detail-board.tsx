@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { SERVICE_COVERAGE, type ServiceCoverage } from "@/data";
-import { readServiceCoverage } from "@/lib/service-coverage-store";
+import { deleteServiceCoverage, readServiceCoverage } from "@/lib/service-coverage-store";
 
 const auditLog: ActivityLogEntry[] = [
   { actor: "Yousri Bouhamed", action: "updated the service coverage radius", timestamp: "Feb 23, 2026 · 2:30 PM", category: "update" },
@@ -49,7 +50,15 @@ export function ServiceCoverageDetailBoard({ coverageId }: { coverageId: string 
       <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-[18px] font-semibold text-brand">Service Coverage Details</h1>
-          <Button onClick={() => router.push(`/service-coverage/${coverage.id}/edit`)}>Edit</Button>
+          <DetailPageActions
+            onEdit={() => router.push(`/service-coverage/${coverage.id}/edit`)}
+            deleteTitle="Service Coverage"
+            deleteLabel={coverage.location}
+            onDeleted={() => {
+              deleteServiceCoverage(coverage.id);
+              router.push("/service-coverage");
+            }}
+          />
         </div>
         <dl className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
           <Detail label="Airport" value={coverage.airport} />

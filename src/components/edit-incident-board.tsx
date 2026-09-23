@@ -10,6 +10,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/c
 import { type Incident, type IncidentSeverity, type IncidentStage } from "@/data";
 import { readIncidents, writeIncidents } from "@/lib/incident-store";
 import { Upload } from "@/icons";
+import { setFlash } from "@/lib/flash";
 
 const statusOptions: Array<{ value: IncidentStage; label: string }> = [
   { value: "new", label: "New" },
@@ -43,11 +44,13 @@ export function EditIncidentBoard({ incident, incidentIndex }: { incident: Incid
       active: status !== "closed",
     };
     writeIncidents(incidents);
+    setFlash(`${incident.type} updated successfully`);
     router.push(`/incidents/${incidentIndex}`);
   };
 
   const deleteIncident = () => {
     writeIncidents(readIncidents().filter((_, index) => index !== incidentIndex));
+    setFlash(`${incident.type} deleted successfully`);
     router.push("/incidents");
   };
 

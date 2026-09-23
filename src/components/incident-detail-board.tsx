@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { StatusBadge } from "@/components/status-badge";
 import { type Incident } from "@/data";
+import { deleteIncidentAt } from "@/lib/incident-store";
 
 const logEntries: ActivityLogEntry[] = [
   { actor: "Yousri Bouhamed", action: "changed the user name to Ahmed", timestamp: "Feb 23, 2026 · 2:30 PM", category: "update" },
@@ -43,7 +45,15 @@ export function IncidentDetailBoard({ incident, incidentIndex }: { incident: Inc
       <section className="rounded-lg border border-[#d5dde2] bg-white p-4">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-[18px] font-semibold text-brand">Incident Informations</h1>
-          <Button onClick={() => router.push(`/incidents/${incidentIndex}/edit`)}>Edit</Button>
+          <DetailPageActions
+            onEdit={() => router.push(`/incidents/${incidentIndex}/edit`)}
+            deleteTitle="Incident"
+            deleteLabel={incident.id ?? `Incident ${incidentIndex + 1}`}
+            onDeleted={() => {
+              deleteIncidentAt(incidentIndex);
+              router.push("/incidents");
+            }}
+          />
         </div>
         <dl className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
           <InformationItem label="Severity" value={incident.severity} />

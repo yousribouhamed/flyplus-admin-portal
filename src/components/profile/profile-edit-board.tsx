@@ -45,7 +45,7 @@ export function ProfileEditBoard() {
           <>
             <EditDeleteAction title="Account" label={`${form.firstName} ${form.lastName}`} buttonLabel="Delete Account" onDeleted={deleteAccount} />
             <Button color="secondary" onClick={() => router.push("/profile")}>Cancel</Button>
-            <Button disabled={!isValid} onClick={save}>Save Changes</Button>
+            <Button disabled={!isValid} onClick={save}>Update</Button>
           </>
         }
       />

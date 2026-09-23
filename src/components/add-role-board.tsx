@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { Role } from "@/data";
+import { setFlash } from "@/lib/flash";
 const areas = [
   "Vehicle",
   "Airport",
@@ -45,14 +46,20 @@ export function AddRoleBoard({ role }: { role?: Role }) {
           <EditDeleteAction
             title="Role"
             label={role?.name ?? name}
-            onDeleted={() => router.push("/roles")}
+            onDeleted={() => { setFlash(`${name.trim() || "Role"} deleted successfully`); router.push("/roles"); }}
           />
         )}
         <Button color="secondary" onClick={() => router.push("/roles")}>
           Dismiss
         </Button>
-        <Button disabled={!name.trim()} onClick={() => router.push("/roles")}>
-          {isEdit ? "Save Changes" : "Create"}
+        <Button
+          disabled={!name.trim()}
+          onClick={() => {
+            setFlash(`${name.trim()} added successfully`);
+            router.push(`/roles/${encodeURIComponent(name.trim())}`);
+          }}
+        >
+          {isEdit ? "Update" : "Create"}
         </Button>
       </>} />
       <section className="rounded-lg border border-[#d5dde2] bg-white p-5">

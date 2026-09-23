@@ -14,7 +14,7 @@ import {
   DialogContent,
   DialogPanel,
 } from "@/components/ui/dialog";
-import { OTPField, OTPFieldInput } from "@/components/ui/otp-field";
+import { OtpCodeField } from "@/components/otp-code-field";
 import { KNOWLEDGE_DOCUMENTS, type KnowledgeDocument } from "@/data";
 import {
   Book,
@@ -25,6 +25,7 @@ import {
   Plus,
   Search,
 } from "@/icons";
+import { useDeletedIds } from "@/hooks/use-deleted-ids";
 
 const COLS =
   "grid-cols-[minmax(360px,1.8fr)_minmax(210px,1fr)_minmax(120px,0.65fr)_minmax(90px,0.45fr)_minmax(130px,0.65fr)_minmax(72px,0.35fr)]";
@@ -158,10 +159,12 @@ export function KnowledgeBaseBoard({ initialTab = "documents" }: { initialTab?: 
   const [uploadVerificationOpen, setUploadVerificationOpen] = useState(false);
   const [deleteDocumentModalOpen, setDeleteDocumentModalOpen] = useState(false);
   const [deleteCategoryModalOpen, setDeleteCategoryModalOpen] = useState(false);
+  const deletedDocuments = useDeletedIds("document");
+  const deletedCategories = useDeletedIds("category");
 
   const filteredDocuments = useMemo(() => {
     const q = documentQuery.trim().toLowerCase();
-    return KNOWLEDGE_DOCUMENTS.filter(
+    return KNOWLEDGE_DOCUMENTS.filter((document, index) => !deletedDocuments.has(String(index))).filter(
       (document) =>
         !q ||
         document.title.toLowerCase().includes(q) ||
@@ -169,12 +172,14 @@ export function KnowledgeBaseBoard({ initialTab = "documents" }: { initialTab?: 
         document.category.toLowerCase().includes(q) ||
         document.tags.some((tag) => tag.toLowerCase().includes(q)),
     );
-  }, [documentQuery]);
+  }, [deletedDocuments, documentQuery]);
 
   const filteredCategories = useMemo(() => {
     const q = categoryQuery.trim().toLowerCase();
-    return KNOWLEDGE_CATEGORIES.filter((category) => !q || category.name.toLowerCase().includes(q));
-  }, [categoryQuery]);
+    return KNOWLEDGE_CATEGORIES.filter((category) => !deletedCategories.has(category.slug)).filter(
+      (category) => !q || category.name.toLowerCase().includes(q),
+    );
+  }, [deletedCategories, categoryQuery]);
 
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>
@@ -321,21 +326,11 @@ function UploadDocumentVerificationModal({
               </p>
             </div>
 
-            <OTPField
+            <OtpCodeField
               value={otp}
               onValueChange={setOtp}
-              length={6}
-              size="lg"
-              className="justify-between gap-2"
-              aria-label="Document upload verification code"
-            >
-              {Array.from({ length: 6 }).map((_, index) => (
-                <OTPFieldInput
-                  key={index}
-                  className="size-10 rounded-lg text-[16px] font-semibold sm:size-11"
-                />
-              ))}
-            </OTPField>
+              label="Document upload verification code"
+            />
 
             <Button
               className="h-10 w-full text-[14px]"

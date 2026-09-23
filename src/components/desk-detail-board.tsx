@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { type Desk } from "@/data";
 import { ChevronLeft, ChevronRight, Plus } from "@/icons";
+import { markDeleted } from "@/lib/deleted-records";
 
 const logs: ActivityLogEntry[] = [
   { actor: "Yousri Bouhamed", action: "updated the desk details", timestamp: "Feb 23, 2026 · 2:30 PM", category: "update" },
@@ -43,7 +45,15 @@ export function DeskDetailBoard({ desk, deskIndex }: { desk: Desk; deskIndex: nu
       <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-[18px] font-semibold text-brand">Desk Details</h1>
-          <Button onClick={() => router.push(`/desks/${deskIndex}/edit`)}>Edit</Button>
+          <DetailPageActions
+            onEdit={() => router.push(`/desks/${deskIndex}/edit`)}
+            deleteTitle="Desk"
+            deleteLabel={`Desk ${deskIndex + 1}`}
+            onDeleted={() => {
+              markDeleted("desk", deskIndex);
+              router.push("/desks");
+            }}
+          />
         </div>
         <dl className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <Detail label="Contact details" value="+971563677404" />

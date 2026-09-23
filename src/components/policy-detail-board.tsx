@@ -4,8 +4,10 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { StatusBadge } from "@/components/status-badge";
 import type { HelpPolicy } from "@/data";
+import { markDeleted } from "@/lib/deleted-records";
 
 function getPolicyActivity(policy: HelpPolicy): ActivityLogEntry[] {
   return [
@@ -64,9 +66,16 @@ export function PolicyDetailBoard({
               {policy.description}
             </p>
           </div>
-          <Button onClick={() => router.push(`/help-center/policies/${policyIndex}/edit`)}>
-            Edit Policy
-          </Button>
+          <DetailPageActions
+            onEdit={() => router.push(`/help-center/policies/${policyIndex}/edit`)}
+            editLabel="Edit Policy"
+            deleteTitle="Policy"
+            deleteLabel={policy.title}
+            onDeleted={() => {
+              markDeleted("policy", policyIndex);
+              router.push("/help-center");
+            }}
+          />
         </div>
 
         <dl className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

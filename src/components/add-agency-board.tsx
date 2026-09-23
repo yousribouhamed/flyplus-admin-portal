@@ -17,6 +17,7 @@ import {
   type AgencyType,
 } from "@/data";
 import { Check, ChevronDown, Upload } from "@/icons";
+import { setFlash } from "@/lib/flash";
 
 export const COUNTRIES = [
   "Saudi Arabia",

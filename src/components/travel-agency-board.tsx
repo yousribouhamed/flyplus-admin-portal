@@ -16,6 +16,7 @@ import {
   Plus,
   Search,
 } from "@/icons";
+import { useDeletedIds } from "@/hooks/use-deleted-ids";
 
 const COLS =
   "grid-cols-[minmax(230px,1.4fr)_minmax(220px,1.25fr)_minmax(120px,0.7fr)_minmax(170px,0.95fr)_minmax(90px,0.5fr)]";
@@ -46,11 +47,12 @@ export function TravelAgencyBoard() {
   const [tab, setTab] = useState<TabKey>("all");
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<TravelAgency[]>(TRAVEL_AGENCIES);
+  const deletedRows = useDeletedIds("agency");
   const [deleteTarget, setDeleteTarget] = useState<TravelAgency | null>(null);
 
   const agencies = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows.filter((a) => (tab === "all" ? true : a.status === tab)).filter(
+    return rows.filter((a) => !deletedRows.has(a.agency)).filter((a) => (tab === "all" ? true : a.status === tab)).filter(
       (a) =>
         !q ||
         a.agency.toLowerCase().includes(q) ||
@@ -60,7 +62,7 @@ export function TravelAgencyBoard() {
         a.agencyType.toLowerCase().includes(q) ||
         a.contact.toLowerCase().includes(q),
     );
-  }, [rows, tab, query]);
+  }, [rows, deletedRows, tab, query]);
 
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>

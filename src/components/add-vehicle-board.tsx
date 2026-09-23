@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AGENTS } from "@/data";
 import { Check, InfoCircle } from "@/icons";
 import { AddVehicleTypeModal, type NewVehicleType } from "@/components/add-vehicle-type-modal";
+import { setFlash } from "@/lib/flash";
 
 const STEP_NAMES = ["Vehicle Details", "Driver Assignment"];
 

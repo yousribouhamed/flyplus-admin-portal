@@ -3,8 +3,10 @@
 import { useRouter } from "next/navigation";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { Download, FileText } from "@/icons";
 import type { HelpArticle } from "@/data";
+import { markDeleted } from "@/lib/deleted-records";
 
 const articleActivity: ActivityLogEntry[] = [
   {
@@ -55,9 +57,16 @@ export function ArticleDetailBoard({
               {article.description}
             </p>
           </div>
-          <Button onClick={() => router.push(`/help-center/articles/${articleIndex}/edit`)}>
-            Edit Article
-          </Button>
+          <DetailPageActions
+            onEdit={() => router.push(`/help-center/articles/${articleIndex}/edit`)}
+            editLabel="Edit Article"
+            deleteTitle="Article"
+            deleteLabel={article.title}
+            onDeleted={() => {
+              markDeleted("article", articleIndex);
+              router.push("/help-center");
+            }}
+          />
         </div>
 
         <dl className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

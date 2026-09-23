@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { Vehicle } from "@/data";
+import { setFlash } from "@/lib/flash";
 
 const vehicleTypes = ["Hatchback", "Sedan", "SUV", "Cross SUV", "Small Van - 8 bags", "Large Van - 15 bags"];
 const cities = ["Jeddah", "Riyadh", "Dammam", "Mecca", "Medina"];
@@ -52,7 +53,7 @@ export function EditVehicleBoard({ vehicle }: { vehicle: Vehicle }) {
 
   return (
     <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}>
-      <FlowPageHeader title="Edit Vehicle" actions={<><Button color="secondary" onClick={() => router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}`)}>Cancel</Button><Button disabled={!canUpdate} onClick={() => router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}`)}>Update</Button></>} />
+      <FlowPageHeader title="Edit Vehicle" actions={<><Button color="secondary" onClick={() => router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}`)}>Cancel</Button><Button disabled={!canUpdate} onClick={() => { setFlash(`${plate} updated successfully`); router.push(`/vehicles/${encodeURIComponent(vehicle.plate)}`); }}>Update</Button></>} />
       <section className="rounded-xl border border-[#d5dde2] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[18px] font-semibold text-brand">Vehicle Details</h2>
@@ -62,7 +63,7 @@ export function EditVehicleBoard({ vehicle }: { vehicle: Vehicle }) {
             statusLabel="Vehicle status"
             deleteTitle="Vehicle"
             deleteLabel={`${name} (${plate})`}
-            onDeleted={() => router.push("/vehicles")}
+            onDeleted={() => { setFlash(`${vehicle.plate} deleted successfully`); router.push("/vehicles"); }}
           />
         </div>
         <div className="mt-6 grid max-w-[920px] gap-5 md:grid-cols-2">

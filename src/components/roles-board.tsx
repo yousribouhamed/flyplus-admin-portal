@@ -15,6 +15,7 @@ import {
   Plus,
   Search,
 } from "@/icons";
+import { useDeletedIds } from "@/hooks/use-deleted-ids";
 
 const COLS =
   "grid-cols-[minmax(200px,1fr)_minmax(280px,1.6fr)_minmax(150px,0.8fr)_minmax(110px,0.5fr)]";
@@ -25,17 +26,18 @@ export function RolesBoard() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [allRoles, setAllRoles] = useState(ROLES);
+  const deletedRows = useDeletedIds("role");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   const roles = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return allRoles.filter(
+    return allRoles.filter((r) => !deletedRows.has(r.name)).filter(
       (r) =>
         !q ||
         r.name.toLowerCase().includes(q) ||
         r.description.toLowerCase().includes(q),
     );
-  }, [allRoles, query]);
+  }, [allRoles, deletedRows, query]);
 
   return (
     <div className="flex flex-col gap-5" style={{ fontFamily: "var(--font-ui)" }}>

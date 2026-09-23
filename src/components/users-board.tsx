@@ -17,6 +17,7 @@ import {
   Plus,
   Search,
 } from "@/icons";
+import { useDeletedIds } from "@/hooks/use-deleted-ids";
 
 const COLS =
   "grid-cols-[minmax(140px,0.9fr)_minmax(180px,1.1fr)_minmax(160px,1fr)_minmax(150px,0.9fr)_minmax(140px,0.85fr)_minmax(160px,1fr)_minmax(90px,0.5fr)]";
@@ -37,11 +38,12 @@ export function UsersBoard() {
   const [tab, setTab] = useState<TabKey>("all");
   const [query, setQuery] = useState("");
   const [allUsers, setAllUsers] = useState(USERS);
+  const deletedRows = useDeletedIds("user");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   const users = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return allUsers.filter((u) => (tab === "all" ? true : u.status === tab)).filter(
+    return allUsers.filter((u) => !deletedRows.has(u.name)).filter((u) => (tab === "all" ? true : u.status === tab)).filter(
       (u) =>
         !q ||
         u.name.toLowerCase().includes(q) ||
@@ -49,7 +51,7 @@ export function UsersBoard() {
         u.nationality.toLowerCase().includes(q) ||
         u.role.toLowerCase().includes(q),
     );
-  }, [allUsers, tab, query]);
+  }, [allUsers, deletedRows, tab, query]);
 
   return (
     <div className="flex flex-col gap-5" style={{ fontFamily: "var(--font-ui)" }}>

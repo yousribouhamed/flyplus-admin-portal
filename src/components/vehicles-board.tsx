@@ -15,6 +15,7 @@ import {
   Plus,
   Search,
 } from "@/icons";
+import { useDeletedIds } from "@/hooks/use-deleted-ids";
 
 const COLS =
   "grid-cols-[minmax(160px,1fr)_minmax(170px,1.1fr)_minmax(180px,1.1fr)_minmax(180px,1.1fr)_minmax(140px,0.8fr)_minmax(90px,0.5fr)]";
@@ -35,10 +36,11 @@ export function VehiclesBoard() {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>("all");
   const [query, setQuery] = useState("");
+  const deletedRows = useDeletedIds("vehicle");
 
   const vehicles = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return VEHICLES.filter((v) => (tab === "all" ? true : v.status === tab)).filter(
+    return VEHICLES.filter((v) => !deletedRows.has(v.plate)).filter((v) => (tab === "all" ? true : v.status === tab)).filter(
       (v) =>
         !q ||
         v.plate.toLowerCase().includes(q) ||
@@ -46,7 +48,7 @@ export function VehiclesBoard() {
         v.name.toLowerCase().includes(q) ||
         v.cities.toLowerCase().includes(q),
     );
-  }, [tab, query]);
+  }, [tab, deletedRows, query]);
 
   return (
     <div className="flex flex-col gap-6" style={{ fontFamily: "var(--font-ui)" }}>

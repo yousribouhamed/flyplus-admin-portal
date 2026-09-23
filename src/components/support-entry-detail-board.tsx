@@ -3,8 +3,10 @@
 import { useRouter } from "next/navigation";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { StatusBadge } from "@/components/status-badge";
 import type { HelpContact } from "@/data";
+import { markDeleted } from "@/lib/deleted-records";
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
@@ -83,9 +85,16 @@ export function SupportEntryDetailBoard({
               Customer-facing contact information available through the Fly+ Help Center.
             </p>
           </div>
-          <Button onClick={() => router.push(`/help-center/contact/${contactIndex}/edit`)}>
-            Edit Entry
-          </Button>
+          <DetailPageActions
+            onEdit={() => router.push(`/help-center/contact/${contactIndex}/edit`)}
+            editLabel="Edit Entry"
+            deleteTitle="Contact Entry"
+            deleteLabel={entry.title}
+            onDeleted={() => {
+              markDeleted("contact", contactIndex);
+              router.push("/help-center");
+            }}
+          />
         </div>
 
         <dl className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

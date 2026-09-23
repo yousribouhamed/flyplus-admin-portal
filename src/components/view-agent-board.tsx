@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import {
@@ -14,6 +15,7 @@ import {
 } from "@/components/ui/menu";
 import type { Agent, AgentStatus } from "@/data";
 import { Alert, Download, MoreVertical, Pin, Trash } from "@/icons";
+import { markDeleted } from "@/lib/deleted-records";
 
 const agentStatusMeta: Record<AgentStatus, { label: string; tone: StatusBadgeTone }> = {
   active: { label: "Active", tone: "On Track" },
@@ -85,11 +87,15 @@ function AgentDetails({ agent }: { agent: Agent }) {
     <InfoCard
       title={<><span>Agent Details</span>{isPending && <PendingInviteBanner />}</>}
       action={
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => router.push(`/agent-management/${encodeURIComponent(agent.id)}/edit`)}>
-            Edit
-          </Button>
-        </div>
+        <DetailPageActions
+          onEdit={() => router.push(`/agent-management/${encodeURIComponent(agent.id)}/edit`)}
+          deleteTitle="Agent"
+          deleteLabel={agent.name}
+          onDeleted={() => {
+            markDeleted("agent", agent.id);
+            router.push("/agent-management");
+          }}
+        />
       }
     >
       <FieldGrid>

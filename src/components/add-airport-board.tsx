@@ -10,6 +10,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AirportRecord } from "@/data/airports";
+import { setFlash } from "@/lib/flash";
 
 const airportOptions = ["JED - King Abdulaziz International Airport Terminal 1, Jeddah", "RUH - King Khalid International Airport Terminal 1, Riyadh", "DMM - King Fahd International Airport Terminal 2, Dammam"];
 const serviceOptions = ["Baggage Assistance", "Airport-to-Door", "Pickup"];
@@ -32,9 +33,18 @@ export function AddAirportBoard({ airport }: { airport?: AirportRecord }) {
     <FlowPageHeader
       title={isEdit ? "Edit Airport" : "Add Airport Information"}
       actions={<>
-        {airport && <EditDeleteAction title="Airport" label={airport.name} onDeleted={() => { deleteAirport(airport.name); router.push("/airport"); }} />}
-        <Button color="secondary" onClick={() => router.push(detailHref)}>{isEdit ? "Cancel" : "End Process"}</Button>
-        <Button disabled={!valid} onClick={() => router.push(detailHref)}>{isEdit ? "Save Changes" : "Create"}</Button>
+        {airport && <EditDeleteAction title="Airport" label={airport.name} onDeleted={() => { deleteAirport(airport.name); setFlash(`${airport.name} deleted successfully`); router.push("/airport"); }} />}
+        <Button color="secondary" onClick={() => router.push(detailHref)}>Cancel</Button>
+        <Button
+          disabled={!valid}
+          onClick={() => {
+            const label = airport?.name ?? airportCode;
+            setFlash(isEdit ? `${label} updated successfully` : `${label} added successfully`);
+            router.push(isEdit ? detailHref : `/airport/${encodeURIComponent(airportCode)}`);
+          }}
+        >
+          {isEdit ? "Update" : "Create"}
+        </Button>
       </>}
     />
     <section className="rounded-lg border border-[#d5dde2] bg-white p-5">

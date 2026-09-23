@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/menu";
 import { getBreadcrumb, type ActiveSubItem, type Crumb } from "@/config/navigation";
 import { Bell, ChevronDown, Globe } from "@/icons";
+import { FlashMessage } from "@/components/flash-message";
 
 interface AppShellProps {
   activeSubItem: ActiveSubItem;
@@ -100,7 +101,10 @@ export function AppShell({ activeSubItem, breadcrumbs, children }: AppShellProps
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar activeSubItem={activeSubItem} breadcrumbs={breadcrumbs} />
-        <main className="flex-1 overflow-auto px-8 pt-8">{children}</main>
+        <main className="flex-1 overflow-auto px-8 pt-8">
+          <FlashMessage />
+          {children}
+        </main>
       </div>
     </div>
   );

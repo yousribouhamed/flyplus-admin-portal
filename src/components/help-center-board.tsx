@@ -18,6 +18,7 @@ import {
   type HelpContact,
 } from "@/data";
 import { Book, ChevronDown, Clock, Globe, Mail, Plus, Search } from "@/icons";
+import { useDeletedIds } from "@/hooks/use-deleted-ids";
 
 type HelpTab = "policies" | "faqs" | "contact" | "articles";
 
@@ -35,6 +36,16 @@ const helpTabDescriptions: Record<HelpTab, string> = {
     "Detailed informational content with optional PDF attachments and downloadable documents.",
   contact: "Customer support contact details, working hours, and communication channels.",
 };
+
+/**
+ * Keeps each record's original position — the detail routes address help-centre
+ * records by index, so filtering must not renumber them.
+ */
+function keepAlive<T>(records: T[], deleted: Set<string>) {
+  return records
+    .map((record, index) => ({ record, index }))
+    .filter(({ index }) => !deleted.has(String(index)));
+}
 
 function SearchField({ placeholder }: { placeholder: string }) {
   return (
@@ -171,10 +182,11 @@ function PoliciesView({
   onEdit: (index: number) => void;
   onDelete: (label: string) => void;
 }) {
+  const deletedPolicies = useDeletedIds("policy");
   return (
     <>
       <div className="flex flex-col gap-3">
-        {HELP_POLICIES.map((policy, index) => (
+        {keepAlive(HELP_POLICIES, deletedPolicies).map(({ record: policy, index }) => (
           <article
             key={policy.title}
             className="relative rounded-xl border border-[#eaecf0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
@@ -312,10 +324,11 @@ function ContactView({
   onEdit: (index: number) => void;
   onDelete: (label: string) => void;
 }) {
+  const deletedContacts = useDeletedIds("contact");
   return (
     <>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {HELP_CONTACTS.map((contact, index) => (
+        {keepAlive(HELP_CONTACTS, deletedContacts).map(({ record: contact, index }) => (
           <ContactCard
             key={contact.title}
             contact={contact}
@@ -374,9 +387,10 @@ function ArticlesView({
   onEdit: (index: number) => void;
   onDelete: (label: string) => void;
 }) {
+  const deletedArticles = useDeletedIds("article");
   return (
     <div className="flex flex-col gap-3">
-      {HELP_ARTICLES.map((article, index) => {
+      {keepAlive(HELP_ARTICLES, deletedArticles).map(({ record: article, index }) => {
         const activeAttachments = article.attachments.filter((attachment) => attachment.isActive).length;
         const attachmentMeta =
           article.attachments.length === 0

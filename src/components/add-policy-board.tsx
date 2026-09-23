@@ -150,7 +150,7 @@ export function AddPolicyBoard({ policy }: { policy?: HelpPolicy }) {
           )}
           <SecondaryButton onClick={() => router.push(returnHref)}>Cancel</SecondaryButton>
           <PrimaryButton disabled={!isValid} onClick={() => router.push(returnHref)}>
-            {isEdit ? "Save Changes" : "Add Policy"}
+            {isEdit ? "Update" : "Add Policy"}
           </PrimaryButton>
           </>
         }

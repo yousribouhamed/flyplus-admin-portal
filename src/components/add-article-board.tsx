@@ -343,7 +343,7 @@ export function AddArticleBoard({
             Cancel
           </Button>
           <Button disabled={!isValid} onClick={() => router.push(returnHref)}>
-            {isEdit ? "Save Changes" : "Add Article"}
+            {isEdit ? "Update" : "Add Article"}
           </Button>
           </>
         }

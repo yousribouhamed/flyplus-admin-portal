@@ -36,7 +36,7 @@ export function StatusToggle<T extends string>({
 
 /**
  * Status toggle + Delete, right-aligned. Belongs in the FIRST card's header on
- * every edit screen — the page header keeps only Cancel / Save Changes.
+ * every edit screen — the page header keeps only Cancel / Update.
  */
 export function EditStatusActions<T extends string>({
   status,

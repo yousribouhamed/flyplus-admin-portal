@@ -202,7 +202,7 @@ export function UploadDocumentBoard({
           )}
           <SecondaryButton onClick={() => router.push(returnHref)}>Cancel</SecondaryButton>
           <PrimaryButton disabled={!isValid} onClick={() => router.push(returnHref)}>
-            {isEdit ? "Save Changes" : "Upload Document"}
+            {isEdit ? "Update" : "Upload Document"}
           </PrimaryButton>
           </>
         }

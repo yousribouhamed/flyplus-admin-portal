@@ -4,13 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
 import { FlowPageHeader } from "@/components/flow-page-header";
-import { EditDeleteAction } from "@/components/edit-delete-action";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Booking } from "@/data";
+import { setFlash } from "@/lib/flash";
 
 const times = ["06:00 AM", "10:12 AM", "11:15 AM", "02:45 PM", "03:45 PM", "08:30 PM"];
 
@@ -28,9 +28,13 @@ export function EditCustomerBookingBoard({ booking, bookingKey }: { booking: Boo
   const emailIsValid = /^\S+@\S+\.\S+$/.test(email);
   const phoneIsValid = /^[0-9\s-]{7,}$/.test(phone);
   const canSave = groupName.trim() && representative.trim() && emailIsValid && phoneIsValid && arrivalDate && dropoff.trim() && pickup.trim() && time && departureDate;
-  const dismiss = () => router.push(`/customer-booking/${encodeURIComponent(bookingKey)}`);
+  const cancel = () => router.push(`/customer-booking/${encodeURIComponent(bookingKey)}`);
+  const update = () => {
+    setFlash(`${booking.id} updated successfully`);
+    cancel();
+  };
 
-  return <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}><FlowPageHeader title="Edit Customer Booking" actions={<><EditDeleteAction title="Booking" label={booking.id} onDeleted={() => router.push("/")} /><Button color="secondary" onClick={dismiss}>Dismiss</Button><Button disabled={!canSave} onClick={dismiss}>Save Changes</Button></>} />
+  return <div className="pb-8" style={{ fontFamily: "var(--font-ui)" }}><FlowPageHeader title="Edit Customer Booking" actions={<><Button color="secondary" onClick={cancel}>Cancel</Button><Button disabled={!canSave} onClick={update}>Update</Button></>} />
     <FormSection title="Booking Details" primary><div className="grid max-w-[920px] gap-5 md:grid-cols-2"><TextField label="Group Name" value={groupName} onChange={setGroupName} required /><TextField label="Group Representative Name" value={representative} onChange={setRepresentative} required /><TextField label="Representative Email Address" type="email" value={email} onChange={setEmail} required isInvalid={email.length > 0 && !emailIsValid} /><PhoneField value={phone} onChange={setPhone} isInvalid={phone.length > 0 && !phoneIsValid} /></div></FormSection>
     <FormSection title="Arrival Service"><div className="grid max-w-[920px] gap-5 md:grid-cols-2"><DateField label="Arrival Date" value={arrivalDate} onChange={setArrivalDate} /><TextField label="Drop-off location (Hotel/Address)" value={dropoff} onChange={setDropoff} required /></div></FormSection>
     <FormSection title="Departure Service"><div className="grid max-w-[920px] gap-5 md:grid-cols-2"><TextField label="Pickup location (Hotel/Address)" value={pickup} onChange={setPickup} required /><Field><FieldLabel>Time Slots<span className="text-destructive">*</span></FieldLabel><Select value={time} onValueChange={(next) => setTime(String(next ?? ""))}><SelectTrigger size="lg"><SelectValue /></SelectTrigger><SelectPopup>{times.map((slot) => <SelectItem key={slot} value={slot}>{slot}</SelectItem>)}</SelectPopup></Select></Field><DateField label="Departure Date" value={departureDate} onChange={setDepartureDate} /></div></FormSection>

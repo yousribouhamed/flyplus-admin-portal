@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { StatusBadge } from "@/components/status-badge";
 import { TableActionsMenu } from "@/components/table-actions-menu";
 import { TablePagination } from "@/components/table-pagination";
 import { KNOWLEDGE_DOCUMENTS, type KnowledgeDocument } from "@/data";
 import type { KnowledgeCategory } from "@/components/knowledge-category-data";
 import { Book, ChevronsUpDown } from "@/icons";
+import { markDeleted } from "@/lib/deleted-records";
 
 const COLUMNS = "grid-cols-[minmax(320px,1.8fr)_minmax(110px,0.5fr)_minmax(100px,0.45fr)_minmax(120px,0.55fr)_72px]";
 
@@ -38,9 +40,16 @@ export function KnowledgeCategoryDetailBoard({
               <StatusBadge tone="On Track">Active</StatusBadge>
             </div>
           </div>
-          <Button onClick={() => router.push(`/knowledge-base/categories/${category.slug}/edit`)}>
-            Edit Category
-          </Button>
+          <DetailPageActions
+            onEdit={() => router.push(`/knowledge-base/categories/${category.slug}/edit`)}
+            editLabel="Edit Category"
+            deleteTitle="Category"
+            deleteLabel={category.name}
+            onDeleted={() => {
+              markDeleted("category", category.slug);
+              router.push("/knowledge-base");
+            }}
+          />
         </div>
       </section>
 

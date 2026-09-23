@@ -31,6 +31,8 @@ import {
   type TravelAgencyStatus,
 } from "@/data";
 import { ChevronDown } from "@/icons";
+import { setFlash } from "@/lib/flash";
+import { markDeleted } from "@/lib/deleted-records";
 
 const agencyLogs: ActivityLogEntry[] = [
   { actor: "Yousri Bouhamed", action: "updated the booking capabilities", timestamp: "Aug 21, 2026 · 4:12 PM", category: "update" },
@@ -115,6 +117,7 @@ export function EditAgencyBoard({ agency }: { agency: TravelAgency }) {
     setSaving(true);
     setTimeout(() => {
       setSaving(false);
+      setFlash(`${agency.agency} updated successfully`);
       goToView();
     }, 700);
   };
@@ -129,7 +132,7 @@ export function EditAgencyBoard({ agency }: { agency: TravelAgency }) {
               Cancel
             </Button>
             <Button onClick={handleSave} disabled={!canSave || saving}>
-              {saving ? "Saving…" : "Save Changes"}
+              {saving ? "Saving…" : "Update"}
             </Button>
           </>
         }
@@ -145,7 +148,11 @@ export function EditAgencyBoard({ agency }: { agency: TravelAgency }) {
             statusLabel="Agency status"
             deleteTitle="Agency"
             deleteLabel={agency.agency}
-            onDeleted={() => router.push("/travel-agency")}
+            onDeleted={() => {
+              setFlash(`${agency.agency} deleted successfully`);
+              markDeleted("agency", agency.agency);
+              router.push("/travel-agency");
+            }}
           />
         }
       >

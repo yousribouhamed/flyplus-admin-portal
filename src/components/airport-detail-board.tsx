@@ -4,8 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/base/button";
+import { DetailPageActions } from "@/components/detail-page-actions";
 import { Tabs } from "@/components/base/tabs";
 import { ActivityLog, type ActivityLogEntry } from "@/components/activity-log";
+import { deleteAirport } from "@/lib/airport-store";
 
 type Airport = {
   name: string;
@@ -43,7 +45,15 @@ export function AirportDetailBoard({ airport }: { airport: Airport }) {
 
       <section className="flex items-center justify-between gap-4 rounded-xl border border-[#d5dde2] bg-white px-5 py-4">
         <h1 className="text-[18px] font-semibold text-brand">{airport.name}</h1>
-        <Button onClick={() => router.push(`/airport/${encodeURIComponent(airport.name)}/edit`)}>Edit</Button>
+        <DetailPageActions
+          onEdit={() => router.push(`/airport/${encodeURIComponent(airport.name)}/edit`)}
+          deleteTitle="Airport"
+          deleteLabel={airport.name}
+          onDeleted={() => {
+            deleteAirport(airport.name);
+            router.push("/airport");
+          }}
+        />
       </section>
 
       {tab === "details" && <DetailsTab airport={airport} />}
